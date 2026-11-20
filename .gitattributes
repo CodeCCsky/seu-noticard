@@ -10,3 +10,8 @@ fixtures/** -text
 *.db binary
 *.pdf binary
 *.png binary
+
+fixtures/** linguist-generated
+
+docs/ export-ignore
+fixtures/ export-ignore
