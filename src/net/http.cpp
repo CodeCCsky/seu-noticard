@@ -121,6 +121,7 @@ Status parse_url(const std::string& url, UrlParts* out) {
 
     const std::size_t end = url.find_first_of("/?#", begin);
     const std::string authority = url.substr(begin, (end == std::string::npos) ? std::string::npos : end - begin);
+    // 要记得写检测！
     if (authority.empty()) {
         return Status::Error("parse_url: 缺少主机名: " + url);
     }
@@ -142,6 +143,10 @@ Status parse_url(const std::string& url, UrlParts* out) {
         port = out->secure ? 443 : 80;
     }
     out->port = port;
+    // 要记得写检测！！
+    if (host.empty()) {
+    return Status::Error("parse_url: 主机名为空：" + url);
+    }
     out->host = text::lower_ascii(host);
 
     // 解析 path
