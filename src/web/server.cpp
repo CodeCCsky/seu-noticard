@@ -2,6 +2,9 @@
 临时服务，后续换成 WebServer
 */
 // 让 windows.h 不自动把 winsock.h 导进来
+#include "util/status.h"
+#include "web/server.h"
+
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -17,9 +20,6 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-
-#include "util/status.h"
-#include "web/server.h"
 
 namespace nc {
 namespace web {
