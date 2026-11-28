@@ -10,6 +10,8 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_executable(
     seu-noticard
     src/main.cpp
+    src/util/text.cpp
+    src/net/http.cpp
     src/web/server.cpp
 )
 
