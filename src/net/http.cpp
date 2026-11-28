@@ -77,20 +77,20 @@ struct UrlParts {
 };
 
 Status parse_port(const std::string& s, int* out) {
-    if (s.empty()) return Status::Error("parse_port:端口字符串为空");
+    if (s.empty()) return Status::Error("parse_port: 端口字符串为空");
 
     int value = 0;
     for (char c : s) {
         if (c < '0' || c > '9') {
-            return Status::Error("parse_port:端口不是数字：" + s);
+            return Status::Error("parse_port: 端口不是数字：" + s);
         }
         value = value * 10 + (c - '0');
         if (value > 65535) {
-            return Status::Error("parse_port:端口越界：" + s);
+            return Status::Error("parse_port: 端口越界：" + s);
         }
     }
     if (value == 0) {
-        return Status::Error("parse_port:端口为 0：" + s);
+        return Status::Error("parse_port: 端口为 0：" + s);
     }
     *out = value;
     return Status::Ok();
@@ -116,11 +116,17 @@ Status parse_url(const std::string& url, UrlParts* out) {
         out->secure = false;
         begin = kHttp.size();
     } else {
-        return Status::Error("未知协议的 URL，parse_url 只支持 http/https：" + url);
+        return Status::Error("parse_url: 未知协议的 URL，parse_url 只支持 http/https：" + url);
     }
 
     const std::size_t end = url.find_first_of("/?#", begin);
     const std::string authority = url.substr(begin, (end == std::string::npos) ? std::string::npos : end - begin);
+    if (authority.empty()) {
+        return Status::Error("parse_url: 缺少主机名: " + url);
+    }
+    if (authority.find('@') != std::string::npos || authority.find('[') != std::string::npos) {
+        return Status::Error("parse_url: 不支持的用户名或者 IPv6 地址: " + url);
+    }
 
     // 解析 host 和端口
     std::string host = authority;
@@ -130,7 +136,7 @@ Status parse_url(const std::string& url, UrlParts* out) {
         host = authority.substr(0, colon);
         Status port_parse_status = parse_port(authority.substr(colon + 1), &port);
         if (!port_parse_status) {
-            return Status::Error("在解析 URL 时出错：\n" + port_parse_status.msg);
+            return Status::Error("parse_url: 在解析 URL 时出错: \n" + port_parse_status.msg);
         }
     } else {
         port = out->secure ? 443 : 80;
