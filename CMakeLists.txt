@@ -29,6 +29,6 @@ target_compile_definitions(
     _UNICODE
 )
 
-target_link_libraries(seu-noticard PRIVATE ws2_32 shell32)
+target_link_libraries(seu-noticard PRIVATE ws2_32 shell32 winhttp)
 
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT seu-noticard)
