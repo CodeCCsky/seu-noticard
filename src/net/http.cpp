@@ -7,9 +7,9 @@ WinHTTP 抓取
 
 #include <windows.h>
 #include <winhttp.h>
-#include <algorithm>
-#include <cctype>
+#include <iostream>
 #include <string>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -18,8 +18,9 @@ namespace http {
 
 namespace {
 
-constexpr int kDefaultTimeoutMs = 20000;   // 20 秒超时
-constexpr int kDefaultRateLimitMs = 3000;  // 3s/次速率限制
+const wchar_t kUserAgent[] =
+    L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 "
+    L"Safari/537.36";  // 伪装成 Chrome 浏览器，防止被 WAF 拦截
 
 std::wstring utf8_to_wide(const std::string& s) {
     if (s.empty()) {
@@ -51,22 +52,22 @@ std::string wide_to_utf8(const std::wstring& s) {
 // WinHttp RALL 守卫
 class WinHttpHandle {
 public:
-    explicit WinHttpHandle(HINTERNET value) : h(value) {}  // 防止隐式转换
+    explicit WinHttpHandle(HINTERNET value = nullptr) : h_(value) {}  // 防止隐式转换
     ~WinHttpHandle() {
-        if (h) ::WinHttpCloseHandle(h);
+        if (h_) ::WinHttpCloseHandle(h_);
     }
     WinHttpHandle(const WinHttpHandle&) = delete;
     WinHttpHandle& operator=(const WinHttpHandle&) = delete;
 
     void reset(HINTERNET value) {
-        if (h) ::WinHttpCloseHandle(h);
-        h = value;
+        if (h_) ::WinHttpCloseHandle(h_);
+        h_ = value;
     }
-    HINTERNET get() const noexcept { return h; }
-    explicit operator bool() const noexcept { return h != nullptr; }
+    HINTERNET get() const noexcept { return h_; }
+    explicit operator bool() const noexcept { return h_ != nullptr; }
 
 private:
-    HINTERNET h = nullptr;
+    HINTERNET h_ = nullptr;
 };
 
 struct UrlParts {
@@ -121,7 +122,7 @@ Status parse_url(const std::string& url, UrlParts* out) {
 
     const std::size_t end = url.find_first_of("/?#", begin);
     const std::string authority = url.substr(begin, (end == std::string::npos) ? std::string::npos : end - begin);
-    // 要记得写检测！
+    // 要记得写检测！否则还需要在 parse_url 外兜底，或者根本不能发现是 URL 的问题
     if (authority.empty()) {
         return Status::Error("parse_url: 缺少主机名: " + url);
     }
@@ -143,9 +144,9 @@ Status parse_url(const std::string& url, UrlParts* out) {
         port = out->secure ? 443 : 80;
     }
     out->port = port;
-    // 要记得写检测！！
+    // 要记得写检测！！理由和上面那处检测一样
     if (host.empty()) {
-    return Status::Error("parse_url: 主机名为空：" + url);
+        return Status::Error("parse_url: 主机名为空：" + url);
     }
     out->host = text::lower_ascii(host);
 
@@ -165,13 +166,224 @@ Status parse_url(const std::string& url, UrlParts* out) {
 
 // 响应处理
 
+std::string last_error_message(const char* what) {
+    const DWORD error_code = ::GetLastError();  // 优先取系统错误码，防止被别的 win32 操作挤掉
+    wchar_t buffer[512];                        // 1KB 缓冲区
+    const DWORD size = ::FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error_code,
+                                        0, buffer, 512, nullptr);
+    std::string message = (size > 0) ? wide_to_utf8(std::wstring(buffer, size)) : "未知错误";
+
+    return std::string(what) + " 失败，错误码：" + std::to_string(error_code) + "，错误信息：" + text::trim(message);
+}
+
 // TODO
 
 }  // namespace
 
-class Http::Impl {
-    // TODO
+struct Http::Impl {
+public:
+    Impl(int timeout, int rate_limit) : timeout_ms(timeout), rate_limit_ms(rate_limit) {
+        session.reset(::WinHttpOpen(kUserAgent,  // 虽然理论上我们可以遵守一下 robots.txt 这个君子协议
+                                                 // 但是很可惜教务处官网甚至没有 robots.txt
+                                                 // 而且只要 UserAgent 有不对就容易被 WAF 拦...
+                                    WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,  // 等于填 0 ，使用系统代理
+                                    WINHTTP_NO_PROXY_NAME,    // 这里和填 NULL 是一样的，填这个单纯是为了可读性
+                                    WINHTTP_NO_PROXY_BYPASS,  // 同上
+                                    0));                      // 同步模式
+
+        if (session) {
+            ::WinHttpSetTimeouts(session.get(), timeout_ms, timeout_ms, timeout_ms,
+                                 timeout_ms);  // 每个 int 分别对应解析、连接、发送、接收四个阶段
+        }
+    }
+
+    WinHttpHandle session;  // WinHttpOpen 的句柄
+    int timeout_ms = 20000;
+    int rate_limit_ms = 3000;
+    std::map<std::string, unsigned long long> last_ms;  // host 上次请求的时刻
 };
+
+Http::Http(int timeout_ms, int rate_limit_ms) : p_(std::make_unique<Impl>(timeout_ms, rate_limit_ms)) {}
+
+// 析构必须要写在 cpp 里，否则会因为类还不完整 (Impl 只有声明没有定义) 而报错
+Http::~Http() = default;
+
+HttpResult Http::get(const std::string& url,
+                     const std::string& referer) {  // 记得这里 referer 不能写默认值，否则会重复定义！
+    HttpRequest req;
+    req.url = url;
+    req.method = "GET";
+    req.referer = referer;
+
+    return Http::request(req);
+}
+
+HttpResult Http::request(const HttpRequest& req) {
+    HttpResult result;
+    result.ok = false;  // 默认失败
+
+    if (!p_ || !p_->session) {
+        result.error = "WinHttpOpen 失败";
+        return result;
+    }
+
+    if (req.method != "GET" && req.method != "POST") {
+        result.error = "不支持的 method";
+        return result;
+    }
+
+    UrlParts url_parts;
+    Status parse_status = parse_url(req.url, &url_parts);
+    if (!parse_status) {
+        result.error = parse_status.msg;
+        return result;
+    }
+
+    const std::wstring host_w = utf8_to_wide(url_parts.host);
+    const std::wstring path_w = utf8_to_wide(url_parts.path);
+    const std::wstring method_w = utf8_to_wide(req.method);
+    const std::wstring referer_w = utf8_to_wide(req.referer);
+    if (host_w.empty() || path_w.empty() || method_w.empty()) {
+        result.error = "host/path/method 转宽字符失败";
+        return result;
+    }
+
+    // 这一步还未联网，只是记录主机和端口
+    WinHttpHandle connect(
+        ::WinHttpConnect(p_->session.get(), host_w.c_str(), static_cast<INTERNET_PORT>(url_parts.port), 0));
+    if (!connect) {
+        result.error = last_error_message("WinHttpConnect");
+        return result;
+    }
+
+    // 请求对象
+    WinHttpHandle request(::WinHttpOpenRequest(connect.get(), method_w.c_str(), path_w.c_str(), nullptr,
+                                               referer_w.empty() ? WINHTTP_NO_REFERER : referer_w.c_str(),
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               url_parts.secure ? WINHTTP_FLAG_SECURE : 0));
+    if (!request) {
+        result.error = last_error_message("WinHttpOpenRequest");
+        return result;
+    }
+
+    // 设置超时
+    const int timeout_ms = (req.timeout_ms > 0) ? req.timeout_ms : p_->timeout_ms;
+    ::WinHttpSetTimeouts(request.get(), timeout_ms, timeout_ms, timeout_ms, timeout_ms);
+
+    // 请求头
+    if (!::WinHttpAddRequestHeaders(
+            request.get(),
+            L"Accept-Encoding:identity",  // 禁止 gzip/deflate ，以免又要处理 gzip/deflate 的解压缩
+            static_cast<DWORD>(-1),       // 自动计算
+            WINHTTP_ADDREQ_FLAG_ADD)) {
+        std::cerr << last_error_message("WinHttpAddRequestHeaders");
+    }
+
+    // 请求体发送
+    // TODO: 支持 POST
+    if (!::WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)) {
+        result.error = last_error_message("WinHttpSendRequest");
+        return result;
+    }
+
+    // 接收响应
+    if (!::WinHttpReceiveResponse(request.get(), nullptr)) {
+        result.error = last_error_message("WinHttpReceiveResponse");
+        return result;
+    }
+
+    DWORD status_code = 0;
+    DWORD status_code_size = sizeof(status_code);
+    if (!::WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                               WINHTTP_HEADER_NAME_BY_INDEX, &status_code, &status_code_size,
+                               WINHTTP_NO_HEADER_INDEX)) {
+        result.error = last_error_message("WinHttpQueryHeaders");
+        return result;
+    }
+
+    result.status = static_cast<int>(status_code);
+
+    // 读 Content-Type
+    DWORD content_type_size = 0;
+    ::WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_HEADER_NAME_BY_INDEX, nullptr,
+                          &content_type_size, WINHTTP_NO_HEADER_INDEX);
+
+    if (content_type_size == 0) {
+        // 没有 Content-Type 头，直接返回空字符串
+        result.content_type = "";
+    } else {
+        std::wstring wide_content_type(content_type_size / sizeof(wchar_t), L'\0');
+        if (::WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_HEADER_NAME_BY_INDEX,
+                                  &wide_content_type[0], &content_type_size, WINHTTP_NO_HEADER_INDEX)) {
+            result.content_type = wide_to_utf8(
+                std::wstring(wide_content_type.c_str()));  // 这里转成 C 串又转回 wstring 是为了去掉末尾的 '\0'
+        } else {
+            result.content_type.clear();  // 失败就清空
+        }
+    }
+
+    // 读 charset
+    std::string charset_lower = text::lower_ascii(result.content_type);
+    std::size_t charset_pos = charset_lower.find("charset=");
+    if (charset_pos != std::string::npos) {
+        std::string charset = result.content_type.substr(charset_pos + 8);  // "charset=" 8 个字符
+        std::size_t semicolon_pos = charset.find(';');
+        if (semicolon_pos != std::string::npos) {
+            charset = charset.substr(0, semicolon_pos);
+        }
+        charset = text::trim(charset);  // 删除多余空格
+        if (charset.size() >= 2 && charset[0] == '"' && charset[charset.size() - 1] == '"') {
+            charset = charset.substr(1, charset.size() - 2);  // 去掉引号
+        }
+        result.charset = text::lower_ascii(charset);  // 转为小写
+    }
+
+    // 重定向
+    DWORD redirect_len = 0;
+    ::WinHttpQueryOption(request.get(), WINHTTP_OPTION_URL, nullptr,
+                         &redirect_len);  // 不要用 WINHTTP_OPTION_REDIRECT_POLICY！代码补全害我...
+    if (redirect_len > 0) {
+        std::wstring wide_redirect_url(redirect_len / sizeof(wchar_t), L'\0');
+        if (::WinHttpQueryOption(request.get(), WINHTTP_OPTION_URL, &wide_redirect_url[0], &redirect_len)) {
+            result.final_url = wide_to_utf8(std::wstring(wide_redirect_url.c_str()));
+        } else {
+            result.final_url.clear();  // 失败就清空
+        }
+    }
+
+    // 读正文
+    const std::size_t kMaxBodySize = 8 * 1024 * 1024;  // 最大 8MB
+    while (true) {
+        DWORD available = 0;
+        if (!::WinHttpQueryDataAvailable(request.get(), &available)) {
+            result.error = last_error_message("WinHttpQueryDataAvailable");
+            return result;
+        }
+        if (available == 0) {
+            break;  // 没有更多数据
+        }
+        char buffer[8192];  // 8KB 缓冲区
+        const DWORD to_read = (available < sizeof(buffer)) ? available : static_cast<DWORD>(sizeof(buffer));
+        DWORD read = 0;
+
+        if (!::WinHttpReadData(request.get(), buffer, to_read, &read)) {
+            result.error = last_error_message("WinHttpReadData");
+            return result;
+        }
+        result.body.append(buffer, read);
+
+        if (result.body.size() > kMaxBodySize) {
+            result.error = "响应体过大，超过 8MB";
+            return result;
+        }
+        if (read == 0) {
+            break;
+        }
+    }
+
+    result.ok = true; // ok = 拿到完整响应
+    return result;
+}
 
 // TODO
 
