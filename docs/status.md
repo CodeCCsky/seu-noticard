@@ -32,15 +32,16 @@
 
 ## 当前分支
 
-- 阶段 1 分支 `feat/simple-http-server` 已推送；PR 状态以 GitHub 为准。
-- 阶段 2 目前在本地；当前分支以 `git branch --show-current` 为准。
+- `main` 在 `630da18`，是 PR #2 squash 合并的结果（WinHTTP 抓取已进主线）。
+- 阶段 1 的 `feat/simple-http-server` 已合并（PR #1）。
+- 下一步从最新 `main` 拉 `feat/parse-html`；当前分支以 `git branch --show-current` 为准。
 
 ## 下一步
 
 按这个顺序，每一步都能单独运行：
 
 1. ~~列表页-抓取~~（已完成）
-2. **列表页-解析**：fixtures 离线解析，`--parse` 打印标题和 `strategy`。
+2. **列表页-解析**：按 `find_anchors` → `absolutize_url`/`normalize_url` → `find_blocks` → `parse_list` 的顺序推进；fixtures 离线验证，`--parse` 打印标题和 `strategy`。
 3. **列表页-接口与页面**：`/api/items` + 内嵌页面。
 4. **落库**：SQLite、`store/db`，重启后数据还在。
 5. **详情页**：正文、字段、摘要、附件标记。
@@ -73,6 +74,7 @@
 - 桌面壳：WebView2，阶段 7 接入。
 - `data/demo.db`：抓取跑通后生成。
 - 老师机器能否访问校园网：决定 `demo.db` 是否必须。
+- 交付用 U 盘拷贝，不走 `git archive`；`.gitattributes` 的 `export-ignore` 有意保留，release 包不带 docs/fixtures。
 - 代码风格清理：include 顺序、204 分支多余赋值；不挡功能。
 
 ## 最近验证
