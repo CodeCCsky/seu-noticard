@@ -85,3 +85,5 @@ Testing/
 # 本地设计稿，不进版本库
 docs/框架设计-*.md
 docs/*.pdf
+docs/*.docx
+docs/*.doc
