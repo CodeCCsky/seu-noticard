@@ -86,17 +86,7 @@ seu-noticard.exe
 
 ### 代码格式
 
-使用 clang-format 默认配置统一 C++ 代码格式。格式规则确定后，将配置保存在仓库根目录的 `.clang-format` 中。
-
-添加配置文件后，可以在仓库根目录格式化指定文件：
-
-```powershell
-clang-format -i -style=file src/util/text.h
-```
-
-`-i` 表示直接修改文件，`-style=file` 表示读取格式配置。
-
-只格式化自己修改的文件，不处理第三方源码。
+使用 clang-format 默认配置统一 C++ 代码格式。配置在仓库根目录的 `.clang-format`。
 
 ## 配置
 

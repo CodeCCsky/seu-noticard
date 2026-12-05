@@ -10,6 +10,8 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_executable(
     seu-noticard
     src/main.cpp
+    src/util/text.cpp
+    src/net/http.cpp
     src/web/server.cpp
 )
 
@@ -27,6 +29,6 @@ target_compile_definitions(
     _UNICODE
 )
 
-target_link_libraries(seu-noticard PRIVATE ws2_32 shell32)
+target_link_libraries(seu-noticard PRIVATE ws2_32 shell32 winhttp)
 
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT seu-noticard)
