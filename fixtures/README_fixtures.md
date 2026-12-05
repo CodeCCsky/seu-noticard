@@ -10,7 +10,7 @@
 |---|---|---|
 | `list_jwc_jwxx_20261102.htm` | https://jwc.seu.edu.cn/jwxx/list.htm | 15 条，容器 `div.news-list-item`；链接 **15/15 是单引号** `href='...'`；日期在 `div.news-item-date-ym`，**位于 <a> 之后**，必须按块取 |
 | `list_jwc_xjgl_20261102.htm` | https://jwc.seu.edu.cn/xjgl/list.htm | 同上 15 条 |
-| `list_xsc_tzgg_20261102.htm` | https://xsc.seu.edu.cn/64952/list.htm | 15 条，容器 `li.news`；其中 **6 条是微信外链** `mp.weixin.qq.com`；页脚另有 8 个 `<tr>`（不是列表，别被误导） |
+| `list_xsc_tzgg_20261102.htm` | https://xsc.seu.edu.cn/64952/list.htm | **14 条**（页面自己标“每页 14 条，总共 15 条”，第 15 条在 `list2.htm`，快照没存）；容器 `li.news nN clearfix`；其中 **6 条是微信外链** `mp.weixin.qq.com`；页脚另有 1 个 `li.news`（“官方微信公众号”块，无链接无日期）和 8 个 `<tr>`（都不是列表） |
 
 ## 详情页
 
@@ -30,3 +30,5 @@
 3. **正文区**：整页 `strip_tags` 会让摘要以"首页 / 部门简介 / 领导分工…"开头。
 4. **PDF 页**：必须能识别并跳过，不能当成"解析失败"反复重试。
 5. **附件**：只记布尔值，不下载。
+6. **页脚同名块**：`list_xsc_tzgg` 页脚有 1 个 `li.news`，没有链接和日期。只按 class 切块会多出 1 个候选，靠“块内必须同时有链接和日期”过滤。期望 `candidates=15`、`items=14`。
+7. **残缺标签**：`list_xsc_tzgg_20261102.htm` 第 303 行的 `</div` 少了 `>`。扫描器遇到不认识的结束标签要跳过，不能卡住或整段吞掉。
