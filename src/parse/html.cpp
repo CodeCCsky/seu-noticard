@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "util/text.h"
+
 namespace nc {
 namespace parse {
 
@@ -40,6 +42,60 @@ std::size_t find_tag_end(const std::string& s, std::size_t pos) {
     return std::string::npos;  // 找不到
 }
 
+bool is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+std::string find_attr(const std::string& s, std::size_t begin, std::size_t end, const std::string& name) {
+    std::size_t i = begin;
+    while (i < end) {
+        while (i < end && (is_space(s[i]) || s[i] == '/')) {  // 跳过空白
+            i++;
+        }
+
+        // 获得 name
+        std::size_t name_begin = i;
+        while (i < end && !is_space(s[i]) && s[i] != '=' && s[i] != '/') {
+            i++;
+        }
+        std::string attr_name = s.substr(name_begin, i - name_begin);
+
+        // 找属性值
+        while (i < end && is_space(s[i])) {
+            i++;
+        }
+        if(i>=end || s[i]!='='){
+            continue; // 跳过没有值的属性，如 disabled、download
+            // 测试 fixtures 里正好都没有这种情况，所以第一遍看的时候都没发现这个问题...
+        }
+        i++;  // 跳过 '='
+        while (i < end && is_space(s[i])) {
+            i++;
+        }
+        if (i >= end) {
+            break;
+        }
+        char quote = s[i];
+        if (quote != '"' && quote != '\'') {
+            while (i < end && !is_space(s[i])) {
+                i++;
+            }
+            continue;  // 抛弃不带引号的值
+        }
+        i++;  // 跳过开头引号
+
+        // 属性值
+        std::size_t value_begin = i;
+        while (i < end && s[i] != quote) {
+            i++;
+        }
+
+        if (text::lower_ascii(attr_name) == name) {
+            return s.substr(value_begin, i - value_begin);
+        }
+        i++;  // 跳过结尾引号
+    }
+    return std::string();
+}
+
 }  // namespace
 
 std::vector<Anchor> find_anchors(const std::string& html) {
@@ -59,17 +115,26 @@ std::vector<Anchor> find_anchors(const std::string& html) {
             continue;
         }
         char next = html[pos + 2];
-        if (next != ' ' && next != '\t' && next != '\r' && next != '\n' && next != '>' && next != '/') {
+        if (!is_space(next) && next != '>' && next != '/') {
             continue;  // 排除其他标签，只找 <a>、<a/>或<a href=...>
         }
         std::size_t tag_end_pos = find_tag_end(html, pos + 2);
         if (tag_end_pos == std::string::npos) {
             break;
         }
+        i = tag_end_pos + 1;
+
+        std::string href = find_attr(html, pos + 2, tag_end_pos, "href");
+        if (href.empty()) {
+            continue; // 跳过空链接
+        }
+
         Anchor a;
         a.pos = pos;
+        a.href = href;
+        a.title_attr = find_attr(html, pos + 2, tag_end_pos, "title");
+
         out.push_back(a);
-        i = tag_end_pos + 1;
     }
     return out;
 }
