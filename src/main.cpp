@@ -4,10 +4,25 @@
 
 #include <Windows.h>
 #include <iostream>
+#include <fstream>
+#include <sstream>
 
 #include "util/status.h"
 #include "web/server.h"
 #include "net/http.h"
+#include "parse/html.h"
+
+namespace {
+std::string read_file(const std::string& path) {
+    std::ifstream in(path.c_str(), std::ios::binary);
+    if (!in) {
+        return std::string();
+    }
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+}  // namespace
 
 int main(int argc, char** argv) {
     ::SetConsoleOutputCP(CP_UTF8);
@@ -15,13 +30,17 @@ int main(int argc, char** argv) {
     if (argc == 3) {
         if (std::string(argv[1]) == "--fetch") {
             nc::http::Http http;
+
             nc::http::HttpResult result = http.get(argv[2]);
+
             std::cout << "ok=" << result.ok << " status=" << result.status << " content_type=" << result.content_type
                       << " charset=" << result.charset << " bytes=" << result.body.size()
                       << " final_url=" << result.final_url << "\n";
+
             if (!result.error.empty()) {
                 std::cerr << "error: " << result.error << "\n";
             }
+
             std::cout << result.body.substr(0, 200) << "\n";
             return result.ok ? 0 : 1;
         } else if (std::string(argv[1]) == "--post") {
@@ -31,15 +50,28 @@ int main(int argc, char** argv) {
             req.method = "POST";
             req.content_type = "application/x-www-form-urlencoded";
             req.body = "test=1";
+
             nc::http::HttpResult result = http.request(req);
+
             std::cout << "ok=" << result.ok << " status=" << result.status << " content_type=" << result.content_type
                       << " charset=" << result.charset << " bytes=" << result.body.size()
                       << " final_url=" << result.final_url << "\n";
+
             if (!result.error.empty()) {
                 std::cerr << "error: " << result.error << "\n";
             }
+
             std::cout << result.body.substr(0, 600) << "\n";
             return result.ok ? 0 : 1;
+        } else if (std::string(argv[1]) == "--parse") {
+            std::string html_str = read_file(argv[2]);
+            if (html_str.empty()) {
+                std::cerr << "读不到文件：" << argv[2] << "\n";
+                return 1;
+            }
+            std::cout << "path=" << argv[2] << " bytes=" << html_str.size()
+                      << " anchors=" << nc::parse::find_anchors(html_str).size() << "\n";
+            return 0;
         }
     }
     nc::Status st = nc::web::run_hello_server(8787);
