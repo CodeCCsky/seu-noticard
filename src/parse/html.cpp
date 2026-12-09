@@ -62,8 +62,8 @@ std::string find_attr(const std::string& s, std::size_t begin, std::size_t end, 
         while (i < end && is_space(s[i])) {
             i++;
         }
-        if(i>=end || s[i]!='='){
-            continue; // 跳过没有值的属性，如 disabled、download
+        if (i >= end || s[i] != '=') {
+            continue;  // 跳过没有值的属性，如 disabled、download
             // 测试 fixtures 里正好都没有这种情况，所以第一遍看的时候都没发现这个问题...
         }
         i++;  // 跳过 '='
@@ -126,13 +126,22 @@ std::vector<Anchor> find_anchors(const std::string& html) {
 
         std::string href = find_attr(html, pos + 2, tag_end_pos, "href");
         if (href.empty()) {
-            continue; // 跳过空链接
+            continue;  // 跳过空链接
         }
 
         Anchor a;
         a.pos = pos;
         a.href = href;
         a.title_attr = find_attr(html, pos + 2, tag_end_pos, "title");
+
+        std::size_t close_tag_pos = html.find("</a", tag_end_pos + 1);
+        if (close_tag_pos == std::string::npos) {
+            close_tag_pos = html.find("</A", tag_end_pos + 1);
+        }
+        if (close_tag_pos != std::string::npos) {
+            std::string inner = html.substr(tag_end_pos + 1, close_tag_pos - tag_end_pos - 1);
+            a.text = text::trim(text::strip_tags(inner));
+        }
 
         out.push_back(a);
     }
