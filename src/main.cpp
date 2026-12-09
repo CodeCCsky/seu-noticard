@@ -69,8 +69,20 @@ int main(int argc, char** argv) {
                 std::cerr << "读不到文件：" << argv[2] << "\n";
                 return 1;
             }
-            std::cout << "path=" << argv[2] << " bytes=" << html_str.size()
-                      << " anchors=" << nc::parse::find_anchors(html_str).size() << "\n";
+            std::vector<nc::parse::Anchor> anchors = nc::parse::find_anchors(html_str);
+            int text_count = 0;
+            for (auto anchor : anchors) {
+                if (!anchor.text.empty()) {
+                    text_count++;
+                }
+            }
+            std::cout << "path=" << argv[2] << " bytes=" << html_str.size() << " anchors=" << anchors.size()
+                      << " texts=" << text_count << "\n";
+            std::cout << "前五条数据：\n";
+            for (size_t i = 0; i < 5 && i < anchors.size(); i++) {
+                nc::parse::Anchor anchor = anchors[i];
+                std::cout << "pos=" << anchor.pos << " href=" << anchor.href << " text=\"" << anchor.text << "\"\n";
+            }
             return 0;
         }
     }
