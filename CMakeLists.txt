@@ -14,6 +14,7 @@ add_executable(
     src/net/http.cpp
     src/web/server.cpp
     src/parse/html.cpp
+    src/util/html_scan.cpp
 )
 
 target_include_directories(seu-noticard PRIVATE src)
