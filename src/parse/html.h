@@ -47,7 +47,7 @@ std::string extract_article(const std::string& html, const std::vector<std::stri
 - 绝对 URL，或空字符串表示无法补全
 
 #### 暂定规则？
-支持： //host/path , /path , path , ?query , #frag
+支持： //host/path , /path , path , ?query
 去掉： #fragment
 href 如果已经是绝对 URL，则直接返回（当然要去 #fragment）
 
