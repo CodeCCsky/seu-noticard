@@ -86,6 +86,40 @@ bool split_url(const std::string& url, std::string* scheme, std::string* authori
     return true;
 }
 
+std::string remove_dot_segments(const std::string& path) {
+    // 消除 url 里的 . 和 .. ，结果以 / 开头
+    // 用栈模拟即可
+    std::vector<std::string> parts;
+    for (std::size_t i = 0; i < path.size();) {
+        std::size_t next = path.find('/', i);
+        if (next == std::string::npos) {
+            next = path.size();
+        }
+        std::string seg = path.substr(i, next - i);
+        if (seg == "..") {
+            if (!parts.empty()) {
+                parts.pop_back();
+            }
+        } else if (!seg.empty() && seg != ".") {
+            parts.push_back(seg);
+        }
+        i = next + 1;
+    }
+
+    std::string out;
+    for (auto seg : parts) {
+        out += '/';
+        out += seg;
+    }
+    // 以 "/"、"/." 或 "/.." 结尾的，结尾要保留 /
+    std::size_t last_slash_pos = path.rfind('/');
+    std::string tail = (last_slash_pos == std::string::npos) ? path : path.substr(last_slash_pos + 1);
+    if (tail.empty() || tail == "." || tail == "..") {
+        out += "/";
+    }
+    return out.empty() ? "/" : out;
+}
+
 }  // namespace
 
 std::vector<Anchor> find_anchors(const std::string& html) {
@@ -143,7 +177,7 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
     std::string h =
         (hash_pos == std::string::npos) ? href : href.substr(0, hash_pos);  // 切掉 # 后面的所有东西，都不需要
     if (h.empty()) {
-        if(!href.empty()){
+        if (!href.empty()) {
             std::size_t base_hash_pos = href.find('#');
             return (base_hash_pos == std::string::npos) ? base_url : base_url.substr(0, base_hash_pos);
         }
@@ -167,23 +201,23 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
 
     // //host/path
     if (h.size() >= 2 && h[0] == '/' && h[1] == '/') {
-        return scheme + ':' + h;
+        return scheme + ':' + remove_dot_segments(h);
     }
 
     // /path
     if (h[0] == '/') {
-        return scheme + "://" + authority + h;
+        return scheme + "://" + authority + remove_dot_segments(h);
     }
 
     // ?query
     if (h[0] == '?') {
-        return scheme + "://" + authority + path + h;
+        return scheme + "://" + authority + remove_dot_segments(path + h);
     }
 
     // 没有 / 开头的 href，同 path 切换
     std::size_t last_slash_pos = path.rfind('/');
     std::string dir = (last_slash_pos == std::string::npos) ? "/" : path.substr(0, last_slash_pos + 1);
-    return scheme + "://" + authority + dir + h;
+    return scheme + "://" + authority + remove_dot_segments(dir + h);
 }
 
 }  // namespace parse
