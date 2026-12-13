@@ -5,6 +5,8 @@
 #include <cctype>
 #include <string>
 
+#include "util/html_scan.h"
+
 namespace nc {
 namespace text {
 
@@ -14,54 +16,6 @@ bool is_block_tag(const std::string& name) {
     return name == "br" || name == "/div" || name == "/p" || name == "/td" || name == "/tr" || name == "/li" ||
            name == "/h1" || name == "/h2" || name == "/h3" || name == "/h4" || name == "/h5" || name == "/h6" ||
            name == "/table" || name == "/section" || name == "/article";
-}
-
-bool is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
-
-// 此处把 html.cpp 的 find_tag_end 改了改搬过来，职责差不多
-std::size_t find_tag_end(const std::string& s, std::size_t pos) {
-    // 从 pos 往后找 '>'，跳过引号里的内容
-    // 跳过引号里内容是因为引号里的可能有 '>'，直接 find 找到的不一定是标签结束的 '>'
-    bool in_double_quote = false, in_single_quote = false;
-    for (std::size_t i = pos; i < s.size(); i++) {
-        char c = s[i];
-        if (in_double_quote) {
-            if (c == '"') {
-                in_double_quote = false;  // 扫到完整的""字符串，此时不在""字符串内
-            }
-        } else if (in_single_quote) {
-            if (c == '\'') {
-                in_single_quote = false;  // 扫到完整的''字符串，此时不在''字符串内
-            }
-        } else {
-            switch (c) {
-                case '"':
-                    in_double_quote = true;  // 进入""字符串，忽略里面所有的字符
-                    break;
-                case '\'':
-                    in_single_quote = true;  // 进入''字符串，忽略里面所有的字符
-                    break;
-                case '>':
-                    return i;
-            }
-        }
-    }
-    return std::string::npos;  // 找不到
-}
-
-std::string tag_name(const std::string& s, std::size_t begin, std::size_t end) {
-    std::size_t i = begin;
-    bool closing = false;  // 是闭合标签
-    if (i < end && s[i] == '/') {
-        closing = true;
-        i++;
-    }
-    std::size_t name_begin = i;
-    while (i < end && !is_space(s[i]) && s[i] != '/') {
-        i++;
-    }
-    std::string name = lower_ascii(s.substr(name_begin, i - name_begin));
-    return closing ? '/' + name : name;
 }
 
 }  // namespace
@@ -131,24 +85,24 @@ std::string strip_tags(const std::string& s) {
         }
 
         // 找 '>'
-        std::size_t gt_pos = find_tag_end(s, i + 1);  //
+        std::size_t gt_pos = scan::find_tag_end(s, i + 1);  //
         if (gt_pos == std::string::npos) {
             out += '<';  // 不是标签，按普通字符处理
             i++;
             continue;
         }
 
-        std::string name = tag_name(s, i + 1, gt_pos);
+        std::string name = scan::tag_name(s, i + 1, gt_pos);
         if (name == "script" || name == "style") {  // 找到的是 JS 脚本或样式，直接跳过
             // 找结束标签
             std::size_t close_tag_pos = s.find("</", gt_pos + 1);
             while (close_tag_pos != std::string::npos) {
-                std::size_t close_tag_end_pos = find_tag_end(s, close_tag_pos + 1);
+                std::size_t close_tag_end_pos = scan::find_tag_end(s, close_tag_pos + 1);
                 if (close_tag_end_pos == std::string::npos) {
                     close_tag_pos = std::string::npos;
                     break;
                 }
-                if (tag_name(s, close_tag_pos + 1, close_tag_end_pos) == "/" + name) {
+                if (scan::tag_name(s, close_tag_pos + 1, close_tag_end_pos) == "/" + name) {
                     gt_pos = close_tag_end_pos;
                     break;
                 }
