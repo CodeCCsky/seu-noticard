@@ -65,6 +65,27 @@ std::string find_attr(const std::string& s, std::size_t begin, std::size_t end, 
     return std::string();
 }
 
+bool split_url(const std::string& url, std::string* scheme, std::string* authority, std::string* path) {
+    // 拆 url，不是 http/https 就返回 false
+    std::size_t sep_pos = url.find("://");
+    if (sep_pos == std::string::npos) {
+        return false;
+    }
+    std::string sch = text::lower_ascii(url.substr(0, sep_pos));
+    if (sch != "http" && sch != "https") {
+        return false;
+    }
+    std::size_t begin_pos = sep_pos + 3;
+    std::size_t end_pos = url.find_first_of("/?#", begin_pos);
+    if (end_pos == std::string::npos) {
+        end_pos = url.size();
+    }
+    *scheme = sch;
+    *authority = url.substr(begin_pos, end_pos - begin_pos);
+    *path = url.substr(end_pos);  // 没有路径时为空串
+    return true;
+}
+
 }  // namespace
 
 std::vector<Anchor> find_anchors(const std::string& html) {
@@ -115,6 +136,54 @@ std::vector<Anchor> find_anchors(const std::string& html) {
         out.push_back(a);
     }
     return out;
+}
+
+std::string absolutize_url(const std::string& base_url, const std::string& href) {
+    std::size_t hash_pos = href.find('#');
+    std::string h =
+        (hash_pos == std::string::npos) ? href : href.substr(0, hash_pos);  // 切掉 # 后面的所有东西，都不需要
+    if (h.empty()) {
+        if(!href.empty()){
+            std::size_t base_hash_pos = href.find('#');
+            return (base_hash_pos == std::string::npos) ? base_url : base_url.substr(0, base_hash_pos);
+        }
+        return std::string();
+    }
+
+    std::string scheme, authority, path;
+    if (!split_url(base_url, &scheme, &authority, &path)) {
+        return std::string();
+    }
+
+    // 自带协议的直接返回
+    std::size_t colon_pos = h.find(':'), slash_pos = h.find('/');
+    if (colon_pos != std::string::npos && (slash_pos == std::string::npos || colon_pos < slash_pos)) {
+        std::string sch = text::lower_ascii(h.substr(0, colon_pos));
+        if (sch == "http" || sch == "https") {
+            return h;
+        }
+        return std::string();
+    }
+
+    // //host/path
+    if (h.size() >= 2 && h[0] == '/' && h[1] == '/') {
+        return scheme + ':' + h;
+    }
+
+    // /path
+    if (h[0] == '/') {
+        return scheme + "://" + authority + h;
+    }
+
+    // ?query
+    if (h[0] == '?') {
+        return scheme + "://" + authority + path + h;
+    }
+
+    // 没有 / 开头的 href，同 path 切换
+    std::size_t last_slash_pos = path.rfind('/');
+    std::string dir = (last_slash_pos == std::string::npos) ? "/" : path.substr(0, last_slash_pos + 1);
+    return scheme + "://" + authority + dir + h;
 }
 
 }  // namespace parse
