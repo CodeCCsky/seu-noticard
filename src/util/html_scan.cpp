@@ -55,6 +55,7 @@ std::size_t find_tag_end(const std::string& s, std::size_t pos) {
 }
 
 std::string tag_name(const std::string& s, std::size_t begin, std::size_t end) {
+    // 取 [begin,end) 里的 tag 名字（转小写，若以'/'开头，保留前导'/'）
     std::size_t i = begin;
     bool closing = false;  // 是闭合标签
     if (i < end && s[i] == '/') {
