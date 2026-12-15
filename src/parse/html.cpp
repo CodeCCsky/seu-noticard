@@ -220,5 +220,31 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
     return scheme + "://" + authority + remove_dot_segments(dir + h);
 }
 
+std::string normalize_url(const std::string& url) {
+    std::string scheme, authority, path;
+    if (!split_url(url, &scheme, &authority, &path)) {
+        return std::string();
+    }
+
+    std::string host = text::lower_ascii(authority);
+
+    // 找端口，是默认端口就去掉
+    std::size_t colon_pos = host.rfind(':');
+    if (colon_pos != std::string::npos) {
+        std::string port = host.substr(colon_pos + 1);
+        if ((scheme == "http" && port == "80") || (scheme == "https" && port == "443")){
+            host = host.substr(0, colon_pos);
+        }
+    }
+
+    // 去 #fragment
+    std::size_t hash_pos = path.find('#');
+    if(hash_pos != std::string::npos){
+        path = path.substr(0, hash_pos);
+    }
+
+    return scheme + "://" + host + path;
+}
+
 }  // namespace parse
 }  // namespace nc
