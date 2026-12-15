@@ -178,7 +178,7 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
         (hash_pos == std::string::npos) ? href : href.substr(0, hash_pos);  // 切掉 # 后面的所有东西，都不需要
     if (h.empty()) {
         if (!href.empty()) {
-            std::size_t base_hash_pos = href.find('#');
+            std::size_t base_hash_pos = base_url.find('#');
             return (base_hash_pos == std::string::npos) ? base_url : base_url.substr(0, base_hash_pos);
         }
         return std::string();
