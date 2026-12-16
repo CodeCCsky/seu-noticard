@@ -135,19 +135,22 @@ bool next_tag(const std::string& html, std::size_t from, Tag* out) {
             return false;
         }
         if (html.compare(lt_pos, 4, "<!--") == 0) {  // 忽略注释
-            std::size_t comment_end = html.find("--!>", lt_pos + 4);
+            std::size_t comment_end = html.find("-->", lt_pos + 4);
             if (comment_end == std::string::npos) {
-                return false;
+                comment_end = html.find("--!>", lt_pos + 4);
+                if (comment_end == std::string::npos) {
+                    return false;
+                }
             }
             i = comment_end + 3;
             continue;
         }
-        std::size_t gt_pos = scan::find_tag_end(html, lt_pos + 3);
+        std::size_t gt_pos = scan::find_tag_end(html, lt_pos + 1);
         if (gt_pos == std::string::npos) {
             return false;
         }
         std::string raw = scan::tag_name(html, lt_pos + 1, gt_pos);
-        if (raw.empty() || raw[0] == '!' || raw[0] == '>') {  // 忽略 <!DOCTYPE> <?xml?>
+        if (raw.empty() || raw[0] == '!' || raw[0] == '?') {  // 忽略 <!DOCTYPE> <?xml?>
             i = gt_pos + 1;
             continue;
         }
@@ -168,7 +171,7 @@ bool class_matches(const std::string& cls, const std::vector<std::string>& lower
             i++;
         }
         std::size_t begin = i;
-        while (i < cls.size() && scan::is_space(cls[i])) {
+        while (i < cls.size() && !scan::is_space(cls[i])) {
             i++;
         }
         if (i > begin) {
@@ -180,6 +183,7 @@ bool class_matches(const std::string& cls, const std::vector<std::string>& lower
             }
         }
     }
+    return false;
 }
 
 }  // namespace
@@ -263,7 +267,7 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
 
     // //host/path
     if (h.size() >= 2 && h[0] == '/' && h[1] == '/') {
-        return scheme + ':' + remove_dot_segments(h);
+        return scheme + ':' + h;
     }
 
     // /path
@@ -320,39 +324,39 @@ std::vector<Block> find_blocks(const std::string& html, const std::vector<std::s
 
     Tag open;
     std::size_t cursor = 0;
-    while(next_tag(html, cursor, &open)){
-        cursor= open.end+1;
-        if(open.closing){
+    while (next_tag(html, cursor, &open)) {
+        cursor = open.end + 1;
+        if (open.closing) {
             continue;
         }
-        if(html[open.end - 1] == '/'){
-            continue; // 跳过自闭合标签，没有内部
+        if (html[open.end - 1] == '/') {
+            continue;  // 跳过自闭合标签，没有内部
         }
-        std::string cls = find_attr(html, open.begin+1,open.end, "class");
-        if(!class_matches(cls, hints)){
+        std::string cls = find_attr(html, open.begin + 1, open.end, "class");
+        if (!class_matches(cls, hints)) {
             continue;
         }
 
         int depth = 1;
         Tag t;
-        bool closed=false;
-        while(next_tag(html,cursor, &t)){
-            cursor = t.end+1;
-            if(t.name != open.name){
+        bool closed = false;
+        while (next_tag(html, cursor, &t)) {
+            cursor = t.end + 1;
+            if (t.name != open.name) {
                 continue;
             }
-            depth +=  t.closing ? -1 : 1;
-            if(depth == 0){ // depth = 0 说明找到了对应的闭合标签
+            depth += t.closing ? -1 : 1;
+            if (depth == 0) {  // depth = 0 说明找到了对应的闭合标签
                 Block b;
                 b.pos = open.end + 1;
-                b.html = html.substr(open.end+1, t.begin - open.end - 1);
+                b.html = html.substr(open.end + 1, t.begin - open.end - 1);
                 out.push_back(b);
                 closed = true;
                 break;
             }
         }
-        if(!closed){
-            break; // 找完了都没闭合，是不完整块，丢弃
+        if (!closed) {
+            break;  // 找完了都没闭合，是不完整块，丢弃
         }
     }
     return out;
