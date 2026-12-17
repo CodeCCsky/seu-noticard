@@ -9,11 +9,14 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <ctime>
 
+#include "model/types.h"
 #include "util/status.h"
 #include "web/server.h"
 #include "net/http.h"
 #include "parse/html.h"
+#include "parse/list.h"
 
 namespace {
 
@@ -37,14 +40,18 @@ struct Args {
     }
 };
 
-static const char* USAGE_NET = "net <子命令> [参数...]";
-static const char* USAGE_NET_FETCH = "net fetch <url>";
-static const char* USAGE_NET_POST = "net post <url>";
-static const char* USAGE_PARSE = "parse <子命令> [参数...]";
-static const char* USAGE_PARSE_ANCHORS = "parse anchors <文件> [--base <url>]";
-static const char* USAGE_PARSE_ABSOLUTE = "parse absolute <base_url> <href>";
-static const char* USAGE_PARSE_NORMALIZE = "parse normalize <url>";
-static const char* USAGE_PARSE_BLOCKS = "parse blocks <文件> --class <hint> [...]";
+static const char* USAGE_TEST = "test <parse|net> [参数...]";
+static const char* USAGE_NET = "test net <子命令> [参数...]";
+static const char* USAGE_NET_FETCH = "test net fetch <url>";
+static const char* USAGE_NET_POST = "test net post <url>";
+static const char* USAGE_PARSE = "test parse <子命令> [参数...]";
+static const char* USAGE_PARSE_ANCHORS = "test parse anchors <文件> [--base <url>]";
+static const char* USAGE_PARSE_ABSOLUTE = "test parse absolute <base_url> <href>";
+static const char* USAGE_PARSE_NORMALIZE = "test parse normalize <url>";
+static const char* USAGE_PARSE_BLOCKS = "test parse blocks <文件> --class <hint> [...]";
+static const char* USAGE_PARSE_LIST =
+    "test parse list <文件> --base <url> [--site <site>] [--channel <channel>] [--item-class <hint>]... [--date-class "
+    "<hint>]...";
 // static const char* USAGE_
 
 Args parse_args(int argc, char** argv, int first) {
@@ -106,6 +113,18 @@ void report_parse_blocks(const std::vector<nc::parse::Block>& blocks, std::size_
         std::size_t html_size = b.html.size();
         std::cout << "pos=" << b.pos << " html_size=" << html_size
                   << " html(:200)=" << b.html.substr(0, (200 < html_size ? 200 : html_size)) << "\n";
+    }
+}
+
+void report_parse_list(const nc::parse::ParseResult& result, std::size_t bytes) {
+    std::cout << "bytes=" << bytes << " items=" << result.items.size() << " candidates=" << result.candidates
+              << " strategy=" << result.strategy << " error=" << result.error << "\n";
+
+    std::cout << "前五条item：\n";
+    for (size_t i = 0; i < 5 && i < result.items.size(); i++) {
+        const nc::RawItem& item = result.items[i];
+        std::cout << "url=" << item.url << " site=" << item.site << " channel=" << item.channel << " date=" << item.date
+                  << " title=" << item.title << "\n";
     }
 }
 
@@ -173,6 +192,54 @@ int cmd_parse_blocks(const Args& args) {
     return 0;
 }
 
+int cmd_parse_list(const Args& args) {
+    if (args.pos.size() != 2) {
+        cmd_error("命令有误", USAGE_PARSE_LIST);
+        return 2;
+    }
+
+    std::string html_str = read_file(args.pos[1]);
+    if (html_str.empty()) {
+        cmd_error("读不到文件：" + args.pos[1]);
+        return 1;
+    }
+
+    std::string base = args.get("base", std::string());
+    if (base.empty()) {
+        cmd_error("缺少 --base", USAGE_PARSE_LIST);
+        return 2;
+    }
+    std::string site = args.get("site", std::string());
+    std::string channel = args.get("channel", std::string());
+    auto item_class = args.all("item-class");
+    for (auto i_item : item_class) {
+        if (i_item.empty()) {
+            cmd_error("item-class 必须有值", USAGE_PARSE_LIST);
+            return 2;
+        }
+    }
+    auto date_class = args.all("date-class");
+    for (auto i_date : date_class) {
+        if (i_date.empty()) {
+            cmd_error("date-class 必须有值", USAGE_PARSE_LIST);
+            return 2;
+        }
+    }
+    std::time_t now = std::time(nullptr);
+    std::tm lt{};
+    int year = 2026;
+    if (localtime_s(&lt, &now) == 0) {
+        year = lt.tm_year + 1900;
+    } else {
+        std::cerr << "获取当前年份失败，使用默认值 2026";
+    }
+    nc::parse::ListHints hints = {item_class, date_class, year};
+
+    nc::parse::ParseResult result = nc::parse::parse_list(html_str, base, hints, site, channel);
+    report_parse_list(result, html_str.size());
+    return 0;
+}
+
 int cmd_parse(const Args& args) {
     if (args.pos.empty()) {
         cmd_error("命令有误", USAGE_PARSE);
@@ -191,6 +258,9 @@ int cmd_parse(const Args& args) {
     }
     if (sub == "blocks") {
         return cmd_parse_blocks(args);
+    }
+    if (sub == "list") {
+        return cmd_parse_list(args);
     }
     cmd_error("未知子命令", USAGE_PARSE);
     return 2;
@@ -262,6 +332,27 @@ int cmd_net(const Args& args) {
     return 2;
 }
 
+int cmd_test(const Args& args) {
+    if (args.pos.empty()) {
+        cmd_error("命令有误", USAGE_TEST);
+        return 2;
+    }
+
+    std::string group = args.pos[0];
+    Args sub = args;
+    sub.pos.erase(sub.pos.begin());  // 去掉 parse/net，后面仍从 pos[0] 读子命令
+
+    if (group == "parse") {
+        return cmd_parse(sub);
+    }
+    if (group == "net") {
+        return cmd_net(sub);
+    }
+
+    cmd_error("未知子命令", USAGE_TEST);
+    return 2;
+}
+
 /*=== help 部分 ===*/
 int print_help() {
     struct Entry {  // 直接手搓 cout 格式太丑陋了，用自动化格式
@@ -271,20 +362,26 @@ int print_help() {
     const Entry entries[] = {
         {"", "启动本地服务"},
         {"help", "显示本地帮助"},
+        {USAGE_TEST, "开发调试命令"},
         {USAGE_NET_FETCH, "抓取页面，打印状态码、类型和正文前 600 字节"},
         {USAGE_NET_POST, "发一条 test=1 的表单 POST，打印响应摘要"},
         {USAGE_PARSE_ANCHORS, "打印 Anchor 总数、有文字条数和前 5 条"},
         {USAGE_PARSE_ABSOLUTE, "按 base_url 把 href 补成绝对 url"},
         {USAGE_PARSE_NORMALIZE, "打印归一化后的 item_key"},
         {USAGE_PARSE_BLOCKS, "按 class hint 切块，打印块数和前 5 块"},
+        {USAGE_PARSE_LIST, "按解析列表页，打印条目数、候选数、策略和前 5 条"},
     };
     const Entry options[] = {
-        {"--base <url>", "相对链接补全用的当前页地址"},
-        {"--class <hint>", "条目块的 class 提示，可以重复"},
+        {"--base <url>", "当前列表页的地址，用来把相对链接补成绝对 URL（parse anchors / parse list 用）"},
+        {"--class <hint>", "parse blocks 的条目块 class 提示，可以重复"},
+        {"--site <site>", "parse list 表示当前列表页的站点 key，可省略"},
+        {"--channel <channel>", "parse list 表示当前列表页的栏目 key，可以重复"},
+        {"--item-class <hint>", "parse list 的条目块 class 提示，可以重复；不传该项时走 anchor-window"},
+        {"--date-class <hint>", "parse list 的块内日期元素 class 提示，可以重复；不传该项时用块内整段文本找日期"},
     };
     std::cout << "seu-noticard 东南大学通知台\n"
                  "\n"
-                 "不带参数运行会启动本地服务，其余命令用于开发测试\n"
+                 "不带参数运行会启动本地服务，test 开头的命令用于开发测试\n"
                  "\n"
                  "用法：\n";
     for (const auto& entry : entries) {
@@ -326,11 +423,8 @@ int main(int argc, char** argv) {
     std::string cmd = argv[1];
     Args args = parse_args(argc, argv, 2);
 
-    if (cmd == "net") {
-        return cmd_net(args);
-    }
-    if (cmd == "parse") {
-        return cmd_parse(args);
+    if (cmd == "test") {
+        return cmd_test(args);
     }
     if (cmd == "help" || cmd == "--help") {
         return print_help();
