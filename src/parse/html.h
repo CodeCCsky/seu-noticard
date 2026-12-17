@@ -12,12 +12,12 @@ HTML 字符串的扫描与切分
 namespace nc {
 namespace parse {
 
-struct Anchor{
-    std::string href; // 链接地址，需已去 “&amp;”
-    std::string text; // 链接文本，需已过一遍 trim
-    std::string title_attr; // title 属性原值
-    std::size_t pos = 0; // "<a" 在输入中的字节偏移
-    std::string window; // 所在条目块的 HTML。find_anchors 留空时由 parse_list 填充
+struct Anchor {
+    std::string href;        // 链接地址，需已去 “&amp;”
+    std::string text;        // 链接文本，需已过一遍 trim
+    std::string title_attr;  // title 属性原值
+    std::size_t pos = 0;     // "<a" 在输入中的字节偏移
+    std::string window;      // 所在条目块的 HTML。find_anchors 留空时由 parse_list 填充
 };
 
 std::vector<Anchor> find_anchors(const std::string& html);
@@ -26,16 +26,15 @@ std::string absolutize_url(const std::string& base_url, const std::string& href)
 std::string normalize_url(const std::string& url);
 
 struct Block {
-    std::string html; // 原始 HTML
-    std::size_t pos = 0; // html 在输入中的字节偏移
+    std::string html;     // 原始 HTML
+    std::size_t pos = 0;  // html 在输入中的字节偏移
 };
 
 std::vector<Block> find_blocks(const std::string& html, const std::vector<std::string>& class_hints);
 std::string extract_article(const std::string& html, const std::vector<std::string>& class_hints);
 
-
-}
-}
+}  // namespace parse
+}  // namespace nc
 
 /*
 ### absolutize_url 语义

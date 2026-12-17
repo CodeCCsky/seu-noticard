@@ -113,7 +113,7 @@ void send_response(SOCKET client, const std::string& response) {
     }
 }
 
-enum class ReadResult { Ok, Closed, Timeout, TooLarge, Error};
+enum class ReadResult { Ok, Closed, Timeout, TooLarge, Error };
 
 bool read_request(SOCKET s, std::string& out) {
     // 不用 Status 理由同上
