@@ -22,7 +22,7 @@ std::string json_escape(const std::string& s);                        // 转义�
 /*
 ### strip_tags 语义
 整段丢弃"<script>"和"<style>"内容，"<br>"、"<p>"、"</td>"、"</tr>"、"</div>"转换为换行，
-其他标签直接丢弃，最后解实体、压缩空白
+其他标签直接丢弃，最后压缩空白（不解实体）
 否则表格布局详情页会把“时间：xxx 地点：yyy”黏连成一行，正则提取失效
 
 ### truncate_utf8 语义

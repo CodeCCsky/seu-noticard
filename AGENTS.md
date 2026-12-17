@@ -73,7 +73,7 @@ seu-noticard：抓取东南大学教务处、学生处的通知，抽取出卡�
 ## 4. 代码约束
 
 - **只用 C++14**。禁止 `std::filesystem`、`std::optional`、`std::variant`、`std::string_view`、结构化绑定、`if constexpr`、`inline` 变量。
-- **不引入第三方库**。唯一例外：`third_party/sqlite3.c`。不要用 vcpkg、gtest、nlohmann、fmt。
+- **如无必要，不引入第三方库**。唯一例外：`third_party/sqlite3.c`。不要用 vcpkg、gtest、nlohmann、fmt。
 - **不用 `std::regex`**；字段抽取用手写扫描。
 - 错误处理：使用 `nc::Status` 传递状态和错误。默认不使用异常处理机制。
 - 字符串：`std::string` 存 UTF-8；不用 `std::wstring`；只有 Win32 宽字符 API 边界做转换。
@@ -100,7 +100,7 @@ seu-noticard：抓取东南大学教务处、学生处的通知，抽取出卡�
 
 - `fixtures/` 是站点快照，**不要修改内容**；站点改版后重新抓一份，文件名带日期。
 - 新功能要配用例；修 bug 先写一条会失败的用例。
-- 提交前跑 `seu-noticard.exe --self-test`；跑不了要说明原因。
+- 提交前跑 `seu-noticard.exe self-test`；跑不了要说明原因。
 - 测试全部能离线跑，不依赖网络。
 
 ## 8. 文档同步

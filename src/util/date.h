@@ -9,13 +9,19 @@
 namespace nc {
 namespace date {
 
-bool parse_loose_ymd(const std::string& s, int year_hint, std::string& out_ymd, bool time_fmt = false); // 解析时间字符串，返回是否成功，成功则以"YYYY-MM-DD"格式将结果写入 out_ymd. time_fmt = true 时按照"YYYY-MM-DD HH:MM:SS"尽力处理
-long long ymd_to_unix(const std::string& ymd, bool time_fmt = false); // "YYYY-MM-DD"转 Unix 秒，time_fmt = true 时按照"YYYY-MM-DD HH:MM:SS"精确格式处理
-std::string unix_to_ymd(long long t, bool time_fmt = false); // Unix 秒转"YYYY-MM-DD", time_fmt = true 时返回"YYYY-MM-DD HH:MM:SS"
-std::string now_string(bool time_fmt = false); // 返回当前时间，格式"YYYY-MM-DD"(time_fmt = false)或"YYYY-MM-DD HH:MM:SS"(time_fmt = true)
+bool parse_loose_ymd(const std::string& s, int year_hint, std::string& out_ymd,
+                     bool time_fmt = false);  // 解析时间字符串，返回是否成功，成功则以"YYYY-MM-DD"格式将结果写入
+                                              // out_ymd. time_fmt = true 时按照"YYYY-MM-DD HH:MM:SS"尽力处理
+long long ymd_to_unix(
+    const std::string& ymd,
+    bool time_fmt = false);  // "YYYY-MM-DD"转 Unix 秒，time_fmt = true 时按照"YYYY-MM-DD HH:MM:SS"精确格式处理
+std::string unix_to_ymd(long long t,
+                        bool time_fmt = false);  // Unix 秒转"YYYY-MM-DD", time_fmt = true 时返回"YYYY-MM-DD HH:MM:SS"
+std::string now_string(
+    bool time_fmt = false);  // 返回当前时间，格式"YYYY-MM-DD"(time_fmt = false)或"YYYY-MM-DD HH:MM:SS"(time_fmt = true)
 
-}
-}
+}  // namespace date
+}  // namespace nc
 
 /*
 ### parse_loose_ymd 语义

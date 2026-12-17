@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-阶段 2「列表页」第二步：`net/http` 已完成，`parse/html`、`parse/list` 还没开始。
+阶段 2「列表页」第二步已完成：`net/http`、`parse/html`、`parse/list` 都能跑；下一步是第三步「列表页-接口与页面」。
 
 ## 已完成
 
@@ -20,7 +20,7 @@
 - 最小 WinSock HTTP 服务：`GET /`、`/api/health`、`/favicon.ico`
 - 204 无正文响应、5 秒接收超时、`ShellExecute` 打开浏览器
 - 编译、手动 curl、浏览器验证通过
-- `src/util/text.cpp`：`lower_ascii`、`trim` 的临时实现，等组员写正式版
+- `src/util/text.cpp`：`lower_ascii`、`trim`、`upper_ascii`、`strip_tags` 的临时实现，等组员写正式版
 - 阶段 2 第一步 `src/net/http.cpp`：
   - 手写 `parse_url`，只支持 http/https，拒绝用户名和 IPv6
   - `WinHttpHandle` RAII 守卫，`connect` → `request` 按序释放
@@ -29,18 +29,28 @@
   - `charset` 检测；GBK/GB2312/GB18030 转 UTF-8，其他编码原样返回
   - 同域节流 3 秒；重试超时、连接失败、429、5xx；GET 额外重试 403
   - `ok=0` 且 `status` 有值 = 响应不完整，注释已说明
+- 阶段 2 第二步 `src/parse/html.cpp`：
+  - `find_anchors`：单双引号 `href` 都认，跳过 `<aside>` 这类前缀相同的标签，跳过无 `href` 的锚点，文本去内部标签后 `trim`
+  - `absolutize_url` / `normalize_url`：相对路径、点段、默认端口、去 `#fragment`
+  - `find_blocks`：class 按空白切成类名后全等匹配，同名标签配平，只返回最外层
+  - `src/util/html_scan.h/.cpp`：标签边界、标签名、空白判断，`util/text` 和 `parse` 共用
+- `src/util/text.cpp` 临时补了 `upper_ascii`、`strip_tags`；`strip_tags` 按任务书 15 条用例通过，`decode_entities` 未实现；`src/util/date.cpp` 有临时 `parse_loose_ymd`，等组员正式版
+- 阶段 2 第二步 `src/parse/list.cpp`：`parse_list` 按 `ListHints` 先走 block 路径，块解析出 0 条时回退 anchor-window；`strategy`、`candidates`、`error` 按设计填写
+- 命令行改为「命令 + 子命令」，调试命令统一在 `test` 下：`test net fetch/post`、`test parse anchors/absolute/normalize/blocks/list`、`help`
+- 临时验证脚本放在 `.scratch/`，不进版本库
 
 ## 当前分支
 
-- 阶段 1 分支 `feat/simple-http-server` 已推送；PR 状态以 GitHub 为准。
-- 阶段 2 目前在本地；当前分支以 `git branch --show-current` 为准。
+- `main` 在 `630da18`，是 PR #2 squash 合并的结果（WinHTTP 抓取已进主线）。
+- 当前分支 `feat/parse-html`：阶段 2 第二步的改动都在这条分支上。
+- 阶段 1 的 `feat/simple-http-server` 已合并（PR #1）。
 
 ## 下一步
 
 按这个顺序，每一步都能单独运行：
 
 1. ~~列表页-抓取~~（已完成）
-2. **列表页-解析**：fixtures 离线解析，`--parse` 打印标题和 `strategy`。
+2. ~~列表页-解析~~（已完成）
 3. **列表页-接口与页面**：`/api/items` + 内嵌页面。
 4. **落库**：SQLite、`store/db`，重启后数据还在。
 5. **详情页**：正文、字段、摘要、附件标记。
@@ -49,14 +59,13 @@
 
 ## 当前阻塞
 
-- 无。`src/net/http.cpp` 已编译并跑通。
+- 无。`parse_list` 的 block 和 anchor-window 路径都已通过 `.scratch` 的 10 条用例。
 
 ## 待建
 
-- `main` 的参数错误分支没有提示：`--fetch` 后参数个数不对时会静默启动服务器
-- `src/parse/html.cpp`、`list.cpp`、`fields.cpp`、`tag.cpp`
+- `src/parse/fields.cpp`、`tag.cpp`；`extract_article` 未实现
 - `src/util/text.cpp` 正式版（其余函数）
-- `src/util/date.cpp`
+- `src/util/date.cpp` 正式版（当前是临时 `parse_loose_ymd`）
 - `src/proto/json.cpp`
 - `src/store/db.h`、`db.cpp`
 - `src/view/viewmodel.cpp`、`view_json.cpp`
@@ -68,14 +77,31 @@
 
 ## 待定
 
-- 解析层接口在重新设计：`list.h`、`fields.h`、`tag.h` 未定稿，框架设计里“接口冻结”的前提暂不适用，按最小实现推进。
+- `find_anchors` 还没解实体：`href` 和 `text` 里的 `&amp;` 原样返回，等 `text::decode_entities` 写完再接上。
+- 解析层接口：`list.h` 已按 `ListHints` 落地；`fields.h`、`tag.h` 未定稿，按最小实现推进。
 - `src/util/text.cpp` 是临时实现，正式版由组员替换；替换时只改本文件，`text.h` 不变。
 - 桌面壳：WebView2，阶段 7 接入。
 - `data/demo.db`：抓取跑通后生成。
 - 老师机器能否访问校园网：决定 `demo.db` 是否必须。
+- 交付用 U 盘拷贝，不走 `git archive`；`.gitattributes` 的 `export-ignore` 有意保留，release 包不带 docs/fixtures。
 - 代码风格清理：include 顺序、204 分支多余赋值；不挡功能。
 
 ## 最近验证
+
+2026-12-17：`parse/list` 离线验证（Windows，Debug x64；`.scratch/test_parse_list_with_batch.py`，lead 运行）：
+
+- block 路径 6 条：三个列表页 items=15/15/14，candidates=15，strategy=block；含 `date-class` 为空的情况
+- fallback 4 条：jwxx/xjgl/xsc 的 anchor-window items=15/15/14，candidates=79/80/62；`date-class` 填错也会回退
+- 10 条用例全部 PASS
+
+2026-12-16：`parse/html` 离线验证（Windows，Debug x64；临时脚本在 `.scratch/`）：
+
+- 9 个 fixture 的锚点数：59/59/62/61/33/34/79/80/62，与独立脚本一致
+- `parse blocks` 5 条用例通过（15/15/15/0/15）
+- `parse absolute` 7 条用例通过，含 `//host/path`、`#top`、`javascript:`
+- `strip_tags` 任务书 15 条用例通过（MinGW g++ 单文件编译，不是 MSVC 构建）
+- `normalize_url` 5 条用例通过
+- `fixtures/README_fixtures.md` 第 2、7 条回归点改成和当前快照一致
 
 2026-12-05：Debug x64 编译无警告。四条命令手动测试通过（Windows 本机，走校园网）：
 
