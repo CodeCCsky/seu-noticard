@@ -38,8 +38,9 @@ seu-noticard/
     app/         config crawl tag remind
     view/        viewmodel json_view
     web/         server assets
-    entry/       mcp（P1）
-  tests/         test_main.cpp
+    tools/       工具脚本
+    entry/       mcp（可能不做，视进度决定）
+  tests/         
   fixtures/      页面快照（只读）
   data/          运行时数据库，demo.db 随交付
 ~~~
@@ -110,7 +111,9 @@ seu-noticard.exe
 
 ## AI 使用说明
 
-AI 用于文档编写、评审、测试用例讨论；项目大纲、方向与 C++ 代码由**能工智人**（人类）编写。详细记录见 docs/ai-usage.md（暂时还没有）
+项目大纲、方向与 C++ 代码由**能工智人**（人类）编写
+
+AI 用于文档编写、评审、测试用例讨论，以及前端部分 (src/web、src/tools/embed.py)
 
 ## 许可证
 
