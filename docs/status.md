@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-阶段 2「列表页」第二步已完成：`net/http`、`parse/html`、`parse/list` 都能跑；下一步是第三步「列表页-接口与页面」。
+阶段 2「列表页」第三步已完成：列表页、内嵌静态资源、临时 `/api/items` 和 Host 校验都已跑通。`/api/items` 目前返回 mock；下一步是第四步「落库」。
 
 ## 已完成
 
@@ -38,11 +38,16 @@
 - 阶段 2 第二步 `src/parse/list.cpp`：`parse_list` 按 `ListHints` 先走 block 路径，块解析出 0 条时回退 anchor-window；`strategy`、`candidates`、`error` 按设计填写
 - 命令行改为「命令 + 子命令」，调试命令统一在 `test` 下：`test net fetch/post`、`test parse anchors/absolute/normalize/blocks/list`、`help`
 - 临时验证脚本放在 `.scratch/`，不进版本库
+- 阶段 2 第三步 `docs/api.md`、`web/mock.json`、`web/index.html`、`web/app.css`、`web/app.js`：
+  - 页面从 `/api/items` 取数据，支持栏目/主题筛选、搜索、紧凑模式、抽屉、暗色模式和侧栏折叠动效
+  - `tools/embed.py` 把 web 资源生成 `src/web/assets.cpp`；`server.cpp` 用静态路由表提供 `/`、`/app.css`、`/app.js`、`/api/items`、`/api/health`
+  - `/api/items` 目前返回内嵌的 `web/mock.json`，忽略 `rail`/`tag` 过滤
+  - Host 校验只接受 `127.0.0.1` 和 `localhost`，拒绝其他 Host，用来防 DNS 重绑定
 
 ## 当前分支
 
 - `main` 在 `2117a30`，PR #3（parse HTML 扫描与列表页解析）已 squash 合并。
-- 当前分支 `feat/web-page` 从 main 拉出，接口与页面的改动还没开始。
+- 当前分支 `feat/web-page`：阶段 2 第三步的页面、内嵌资源、临时接口和 Host 校验。
 - 阶段 1 的 `feat/simple-http-server` 已合并（PR #1）。
 
 ## 下一步
@@ -51,7 +56,7 @@
 
 1. ~~列表页-抓取~~（已完成）
 2. ~~列表页-解析~~（已完成）
-3. **列表页-接口与页面**：`/api/items` + 内嵌页面。
+3. ~~列表页-接口与页面~~（已完成；`/api/items` 暂为 mock）
 4. **落库**：SQLite、`store/db`，重启后数据还在。
 5. **详情页**：正文、字段、摘要、附件标记。
 6. **调度与提醒**：后台线程、已读/稍后/忽略、统计。
@@ -70,10 +75,8 @@
 - `src/store/db.h`、`db.cpp`
 - `src/view/viewmodel.cpp`、`view_json.cpp`
 - `config/sites.json`、`tags.json`、`fields.json`
-- `web/index.html`、`app.css`、`app.js`
-- `tools/embed.py`
 - `tests/test_main.cpp`
-- `docs/api.md`、`web/mock.json`、`docs/ai-usage.md`
+- `docs/ai-usage.md`
 
 ## 待定
 
@@ -85,8 +88,18 @@
 - 老师机器能否访问校园网：决定 `demo.db` 是否必须。
 - 交付用 U 盘拷贝，不走 `git archive`；`.gitattributes` 的 `export-ignore` 有意保留，release 包不带 docs/fixtures。
 - 代码风格清理：include 顺序、204 分支多余赋值；不挡功能。
+- `/api/items` 目前返回内嵌 mock，忽略 `rail`/`tag`；接真实数据前要补 `store`/`view`/`proto/json`，并处理 `ViewModel` 的 `rails`、名称来源和 `tag=all` 归一。
+- Host 校验已防 DNS 重绑定；`POST /api/state` 实现时还要加 CSRF 校验（`Origin` 或自定义请求头）。
+- PDF 角标目前靠标题/URL 猜；等详情接口有明确字段后再改。
 
 ## 最近验证
+
+2026-12-19：列表页与临时接口（lead 在 Windows 上编译运行；AI 用 Chrome 无头模式检查页面，暗色主题）：
+
+- `GET /api/items` 与静态资源由内嵌资源提供；lead 用 curl 验证 Host 为 `127.0.0.1:8787`、`localhost:8787` 时返回 200，Host 为 `evil.com` 时返回 403
+- 1378 和 512 两种视口下渲染 6 张卡片，抽屉、搜索、紧凑模式、侧栏折叠/展开正常，页面无横向溢出
+- 亮色主题未实际截图验证
+- 注意：`/api/items` 仍是 mock，筛选参数暂不生效
 
 2026-12-17：`parse/list` 离线验证（Windows，Debug x64；`.scratch/test_parse_list_with_batch.py`，lead 运行）：
 
