@@ -174,6 +174,44 @@ bool serve_static(const std::string& target, Response* res) {
     return false;
 }
 
+std::string find_host_header(const std::string& raw) {
+    const std::size_t first_end = raw.find("\r\n");
+    if (first_end == std::string::npos) {
+        return std::string();
+    }
+    std::size_t pos = first_end + 2;
+
+    while (pos < raw.size()) {
+        const std::size_t line_end = raw.find("\r\n", pos);
+        if (line_end == std::string::npos || line_end == pos) {
+            break;  // 空行，请求头结束
+        }
+        const std::string line = raw.substr(pos, line_end - pos);
+        const std::size_t colon_pos = line.find(':');
+        if (colon_pos != std::string::npos &&
+            nc::text::lower_ascii(nc::text::trim(line.substr(0, colon_pos))) == "host") {
+            return nc::text::trim(line.substr(colon_pos + 1));
+        }
+        pos = line_end + 3;
+    }
+    return std::string();
+}
+
+// 只接受本地回环，防止被 DNS 重绑定（至少目前够用）
+bool is_loopback_host(const std::string& host) {
+    const std::string value = nc::text::lower_ascii(nc::text::trim(host));
+    const std::size_t colon = value.find(':');
+    std::string name = value;
+    if (colon != std::string::npos) {
+        const std::string port = value.substr(colon + 1);
+        if (port.empty() || port.find_first_not_of("0123456789") != std::string::npos) {
+            return false;
+        }
+        name = value.substr(0, colon);
+    }
+    return name == "127.0.0.1" || name == "localhost";
+}
+
 void handle_client(SOCKET client) {
     DWORD timeout_ms = 5000;  // 超时 5s
     if (::setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout_ms),
@@ -203,6 +241,18 @@ void handle_client(SOCKET client) {
     }
     // 暂时不校验version
 
+    // 防 DNS 重绑定：只接受通过本机回环地址发出的请求
+    if (!is_loopback_host(find_host_header(raw_content))) {
+        res.status = 403;
+        res.reason = "Forbidden";
+        res.content_type = "text/plain; charset=utf-8";
+        res.body = "forbidden host";
+        std::cout << method << ' ' << target << ' ' << res.status << '\n';
+        send_response(client, serialize(res));
+        return;
+    }
+
+    // POST 还没做，暂时只支持 GET
     if (method != "GET") {
         res.status = 405;
         res.reason = "Method Not Allowed";
