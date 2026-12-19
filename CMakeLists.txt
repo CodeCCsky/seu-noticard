@@ -18,12 +18,14 @@ add_executable(
     src/parse/list.cpp
     src/util/date.cpp
     src/web/assets.cpp
+    third_party/sqlite3.c
 )
 
-target_include_directories(seu-noticard PRIVATE src)
+target_include_directories(seu-noticard PRIVATE src third_party)
 
 if(MSVC)
     target_compile_options(seu-noticard PRIVATE /utf-8 /W4)
+    set_source_files_properties(third_party/sqlite3.c PROPERTIES COMPILE_OPTIONS "/W0")
 endif()
 
 target_compile_definitions(
@@ -32,6 +34,7 @@ target_compile_definitions(
     NOMINMAX
     UNICODE
     _UNICODE
+    SQLITE_THREADSAFE=1
 )
 
 target_link_libraries(seu-noticard PRIVATE ws2_32 shell32 winhttp)
