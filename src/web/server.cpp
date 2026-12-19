@@ -15,6 +15,8 @@
 #include <shellapi.h>
 // 此处不pragma comment 连接 ws2_32.lib 和 shell32.lib
 // CMake 统一管，防止改了一处忘记另一处要改
+#include "web/assets.h"
+#include "util/text.h"
 
 #include <cstddef>
 #include <iostream>
@@ -138,6 +140,40 @@ bool read_request(SOCKET s, std::string& out) {
     }
 }
 
+// 指向一个无参数、返回 const char* 的函数的指针
+// 大体相当于给一个类型起别名，之后不用再写一长串 const char* (*foo)(); 之类的东西了
+using AssetFn = const char* (*)();
+
+struct StaticRoute {
+    const char* path;
+    const char* content_type;
+    AssetFn body;
+};
+
+const char* health_json() { return "{\"ok\":true}"; }
+
+const StaticRoute kStaticRoutes[] = {
+    {"/", "text/html; charset=utf-8", &assets::index_html},
+    {"/app.css", "text/css; charset=utf-8", &assets::app_css},
+    {"/app.js", "text/javascript; charset=utf-8", &assets::app_js},
+    {"/api/items", "application/json; charset=utf-8", &assets::mock_items},  // 临时
+    {"/api/health", "application/json; charset=utf-8", &health_json},
+};
+
+bool serve_static(const std::string& target, Response* res) {
+    for (const auto& route : kStaticRoutes) {
+        if (target == route.path) {
+            res->status = 200;
+            res->reason = "OK";
+            res->content_type = route.content_type;
+            res->has_body = true;
+            res->body = route.body();
+            return true;
+        }
+    }
+    return false;
+}
+
 void handle_client(SOCKET client) {
     DWORD timeout_ms = 5000;  // 超时 5s
     if (::setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout_ms),
@@ -184,28 +220,17 @@ void handle_client(SOCKET client) {
     }
 
     std::string response;
-    if (target == "/") {
-        const std::string body =
-            u8"<!doctype html><html><head><meta charset=\"utf-8\"><title>seu-noticard</title></head><body><h1>Hello, "
-            u8"world!</h1></body></html>";
-        res.status = 200;
-        res.reason = "OK";
-        res.content_type = "text/html; charset=utf-8";
-        res.body = body;
-    } else if (target == "/api/health") {
-        res.status = 200;
-        res.reason = "OK";
-        res.content_type = "application/json; charset=utf-8";
-        res.body = "{\"ok\":true}";
-    } else if (target == "/favicon.ico") {
-        res.status = 204;
-        res.reason = "No Content";
-        res.has_body = false;
-    } else {
-        res.status = 404;
-        res.reason = "Not Found";
-        res.content_type = "text/plain; charset=utf-8";
-        res.body = "not found";
+    if (!serve_static(target, &res)) {
+        if (target == "/favicon.ico") {
+            res.status = 204;
+            res.reason = "No Content";
+            res.has_body = false;
+        } else {
+            res.status = 404;
+            res.reason = "Not Found";
+            res.content_type = "text/plain; charset=utf-8";
+            res.body = "not found";
+        }
     }
     std::cout << method << ' ' << target << ' ' << res.status << '\n';
     send_response(client, serialize(res));

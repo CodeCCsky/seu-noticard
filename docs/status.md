@@ -41,8 +41,8 @@
 
 ## 当前分支
 
-- `main` 在 `630da18`，是 PR #2 squash 合并的结果（WinHTTP 抓取已进主线）。
-- 当前分支 `feat/parse-html`：阶段 2 第二步的改动都在这条分支上。
+- `main` 在 `2117a30`，PR #3（parse HTML 扫描与列表页解析）已 squash 合并。
+- 当前分支 `feat/web-page` 从 main 拉出，接口与页面的改动还没开始。
 - 阶段 1 的 `feat/simple-http-server` 已合并（PR #1）。
 
 ## 下一步

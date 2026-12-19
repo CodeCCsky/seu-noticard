@@ -1,0 +1,238 @@
+{
+  "ok": true,
+  "rail": "all",
+  "tag": "all",
+  "status": "今天 +2 · 未读 4 · 待提醒 1",
+  "crawling": false,
+  "pending_details": 1,
+  "next_crawl_at": 1797602700,
+  "rails": [
+    {
+      "key": "all",
+      "name": "全部",
+      "count": 6
+    },
+    {
+      "key": "jwc/jwxx",
+      "name": "教务处·教务信息",
+      "count": 3
+    },
+    {
+      "key": "jwc/xjgl",
+      "name": "教务处·学籍管理",
+      "count": 1
+    },
+    {
+      "key": "xsc/tzgg",
+      "name": "学生处·通知公告",
+      "count": 2
+    }
+  ],
+  "tag_rails": [
+    {
+      "key": "all",
+      "name": "全部",
+      "count": 6
+    },
+    {
+      "key": "course",
+      "name": "选课",
+      "count": 1
+    },
+    {
+      "key": "exam",
+      "name": "考试",
+      "count": 1
+    },
+    {
+      "key": "lecture",
+      "name": "讲座",
+      "count": 1
+    },
+    {
+      "key": "contest",
+      "name": "竞赛",
+      "count": 0
+    },
+    {
+      "key": "recommend",
+      "name": "推免",
+      "count": 0
+    },
+    {
+      "key": "award",
+      "name": "奖助",
+      "count": 1
+    },
+    {
+      "key": "training",
+      "name": "培养",
+      "count": 0
+    },
+    {
+      "key": "other",
+      "name": "其他",
+      "count": 0
+    }
+  ],
+  "items": [
+    {
+      "id": 102,
+      "title": "关于2026-2027学年秋季学期高阶外语期末考试安排的通知",
+      "url": "https://jwc.seu.edu.cn/2026/1027/c21678a587732/page.htm",
+      "site": "jwc",
+      "channel": "jwxx",
+      "site_name": "教务处",
+      "published_at": "2026-10-27",
+      "is_new": false,
+      "tags": [
+        "exam"
+      ],
+      "card": {
+        "time": "12-28 09:00",
+        "place": "九龙湖校区 教一-101",
+        "host": "教务处",
+        "deadline": "2026-12-19"
+      },
+      "confidence": 92,
+      "summary": "2026-2027学年秋季学期高阶外语期末考试安排已确定，请同学们按考试时间提前到达考场，携带学生证和校园卡。具体安排见附件。",
+      "has_attachment": true,
+      "detail_status": 1,
+      "state": 2,
+      "remind_at": 1797555600,
+      "days_left": 1,
+      "reminder_due": true
+    },
+    {
+      "id": 101,
+      "title": "2026-2027学年秋季学期大三、大四年级“形势与政策”线上课程开课公告",
+      "url": "https://jwc.seu.edu.cn/2026/1030/c21678a588177/page.htm",
+      "site": "jwc",
+      "channel": "jwxx",
+      "site_name": "教务处",
+      "published_at": "2026-10-30",
+      "is_new": true,
+      "tags": [
+        "course"
+      ],
+      "card": {
+        "time": "12-21 14:00",
+        "place": "九龙湖校区 J1-101",
+        "host": "教务处",
+        "deadline": "2026-12-21"
+      },
+      "confidence": 88,
+      "summary": "2026-2027学年秋季学期大三、大四年级“形势与政策”线上课程即将开课，请选课学生按通知要求完成线上学习与考核。具体安排见附件。",
+      "has_attachment": true,
+      "detail_status": 1,
+      "state": 0,
+      "remind_at": 0,
+      "days_left": 3,
+      "reminder_due": false
+    },
+    {
+      "id": 104,
+      "title": "学术报告：大模型时代的软件工程方法",
+      "url": "https://jwc.seu.edu.cn/2026/1022/c21678a588500/page.htm",
+      "site": "jwc",
+      "channel": "jwxx",
+      "site_name": "教务处",
+      "published_at": "2026-10-22",
+      "is_new": true,
+      "tags": [
+        "lecture"
+      ],
+      "card": {
+        "time": "12-19 15:30",
+        "place": "九龙湖校区 图书馆报告厅",
+        "host": "张明教授",
+        "deadline": ""
+      },
+      "confidence": 76,
+      "summary": "报告将结合大模型在需求分析、代码生成和测试中的应用，讨论软件工程方法的变化与挑战，欢迎感兴趣的师生参加。",
+      "has_attachment": false,
+      "detail_status": 1,
+      "state": 0,
+      "remind_at": 0,
+      "days_left": 0,
+      "reminder_due": false
+    },
+    {
+      "id": 103,
+      "title": "关于做好2026级新生学籍注册结果查询工作的通知",
+      "url": "https://jwc.seu.edu.cn/2026/1013/c21679a585911/page.htm",
+      "site": "jwc",
+      "channel": "xjgl",
+      "site_name": "教务处",
+      "published_at": "2026-10-13",
+      "is_new": false,
+      "tags": [],
+      "card": {
+        "time": "",
+        "place": "",
+        "host": "",
+        "deadline": ""
+      },
+      "confidence": 0,
+      "summary": "",
+      "has_attachment": false,
+      "detail_status": 0,
+      "state": 0,
+      "remind_at": 0,
+      "days_left": 0,
+      "reminder_due": false
+    },
+    {
+      "id": 105,
+      "title": "关于公布2026年国家奖学金评审结果的公示（PDF）",
+      "url": "https://xsc.seu.edu.cn/2026/1008/c64952a586600/page.htm",
+      "site": "xsc",
+      "channel": "tzgg",
+      "site_name": "学生处",
+      "published_at": "2026-10-08",
+      "is_new": false,
+      "tags": [],
+      "card": {
+        "time": "",
+        "place": "",
+        "host": "",
+        "deadline": ""
+      },
+      "confidence": 0,
+      "summary": "",
+      "has_attachment": true,
+      "detail_status": 3,
+      "state": 0,
+      "remind_at": 0,
+      "days_left": 0,
+      "reminder_due": false
+    },
+    {
+      "id": 106,
+      "title": "关于2026年宝钢奖学金评选工作的通知",
+      "url": "https://xsc.seu.edu.cn/2026/0930/c64952a586100/page.htm",
+      "site": "xsc",
+      "channel": "tzgg",
+      "site_name": "学生处",
+      "published_at": "2026-09-30",
+      "is_new": false,
+      "tags": [
+        "award"
+      ],
+      "card": {
+        "time": "12-10 17:00",
+        "place": "九龙湖校区 行政楼 201",
+        "host": "学生处",
+        "deadline": "2026-12-10"
+      },
+      "confidence": 84,
+      "summary": "2026年宝钢奖学金评选工作现已启动，请符合条件的同学于截止日期前将申请材料提交至学院学生工作办公室。",
+      "has_attachment": false,
+      "detail_status": 1,
+      "state": 1,
+      "remind_at": 0,
+      "days_left": -8,
+      "reminder_due": false
+    }
+  ]
+}

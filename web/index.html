@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>seu-noticard · 东南大学通知台</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1.1 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-9h12l3 9v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 13h5l2 3h4l2-3h5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM15 10h3m-3 4h3M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 16q3-5 6 0"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><path d="M3 10v4h4l12 5V5L7 10H3Zm4 0v4l2 6H6l-2-6m18-4v4"/></symbol>
+    <symbol id="i-topics" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-course" viewBox="0 0 24 24"><path d="M5 3.5h14V21H5a2 2 0 0 1-2-2V6a2.5 2.5 0 0 1 2-2.5ZM3 19q0-2 2-2h14M8 8h6"/></symbol>
+    <symbol id="i-exam" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></symbol>
+    <symbol id="i-lecture" viewBox="0 0 24 24"><path d="M15.5 11a3.5 3.5 0 0 1-7 0V6a3.5 3.5 0 0 1 7 0ZM5 11a7 7 0 0 0 14 0m-7 7v4"/></symbol>
+    <symbol id="i-contest" viewBox="0 0 24 24"><path d="M7 4h10v5q0 6-5 6T7 9ZM7 6H3q0 7 5 6m9-6h4q0 7-5 6m-4 3v5m-4 1h8"/></symbol>
+    <symbol id="i-recommend" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7"/></symbol>
+    <symbol id="i-award" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM8 14l-1 7 5-3 5 3-1-7"/></symbol>
+    <symbol id="i-training" viewBox="0 0 24 24"><path d="M12 21v-7C12 8 16 5 21 5c0 6-3 9-9 9Zm0 3c-6 0-9-3-9-9 5 0 9 3 9 9Z"/></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 10ZM8 8h.1"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 17h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v5ZM10 20q2 2 4 0M12 2v1.5"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11 11 20a5.5 5.5 0 0 1-7.8-7.8l9.3-9.3a3.5 3.5 0 0 1 5 5l-9.3 9.3a1.5 1.5 0 0 1-2.1-2.1L14 7.2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10q0 5-7 12-7-7-7-12a7 7 0 0 1 14 0ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M9 5H4v15h15v-5"/></symbol>
+    <symbol id="i-dense" viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/></symbol>
+    <symbol id="i-normal" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <button class="icon-button" id="menu" type="button" aria-controls="filters" aria-expanded="true" aria-label="切换筛选栏" title="切换筛选栏"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1.5" y="4" width="25" height="22" rx="5" fill="#a8c7fa" transform="rotate(-10 14 15)"/>
+        <rect x="5" y="7" width="27" height="23" rx="5" fill="#0b57d0"/>
+        <path fill="white" d="M17.5 13v-1a1 1 0 0 1 2 0v1a5 5 0 0 1 4 5v2l1.5 2a.65.65 0 0 1-.52 1.04H12.52A.65.65 0 0 1 12 22l1.5-2v-2a5 5 0 0 1 4-5Zm-1 11.5h4a2 2 0 0 1-4 0Z"/>
+      </svg>
+      <div class="brand-name">
+        东南大学通知台
+        <small class="brand-sub">seu-noticard</small>
+      </div>
+    </div>
+
+    <form class="find" id="find" role="search">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="query" type="search" autocomplete="off" placeholder="查找当前列表中的通知" aria-label="查找当前列表中的通知">
+      <span role="status" id="find-status"></span>
+      <div class="find-actions" hidden>
+        <button class="icon-button" id="previous" type="button" aria-label="上一条" title="上一条"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+        <button class="icon-button" type="submit" aria-label="下一条" title="下一条"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <button class="icon-button" id="clear" type="button" aria-label="清空查找" title="清空查找"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </form>
+
+    <div class="topbar-crawl">
+      <span id="pending-details" hidden></span>
+      <span id="crawl-next"></span>
+      <button class="icon-button" id="refresh" type="button" aria-label="刷新列表" title="刷新列表">
+        <svg class="icon" id="crawl-icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="filters" class="sidebar" aria-label="筛选通知">
+      <nav aria-label="栏目筛选">
+        <h2 class="sidebar-title">栏目</h2>
+        <ul class="rail-list" id="rail-list"></ul>
+      </nav>
+      <nav aria-label="主题筛选">
+        <h2 class="sidebar-title">主题</h2>
+        <ul class="rail-list" id="tag-list"></ul>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="toolbar">
+        <h1 id="heading">全部通知</h1>
+        <p id="status" role="status">加载中…</p>
+        <div class="density" role="group" aria-label="列表密度">
+          <button type="button" id="normal" aria-label="标准列表" title="标准列表" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-normal"/></svg></button>
+          <button type="button" id="dense" aria-label="紧凑列表" title="紧凑列表" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-dense"/></svg></button>
+        </div>
+      </header>
+      <div class="results">
+        <div class="cards" id="cards" aria-live="polite" aria-busy="true">
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+          <article class="card skeleton" aria-hidden="true">
+            <span class="sk sk-tag"></span>
+            <span class="sk sk-title"></span>
+            <span class="sk sk-line"></span>
+            <span class="sk sk-line short"></span>
+          </article>
+        </div>
+        <p class="empty" id="empty" hidden>这个分类下还没有通知。</p>
+      </div>
+    </main>
+  </div>
+
+  <div class="overlay" id="overlay" aria-hidden="true"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="通知详情">
+    <header class="drawer-head">
+      通知详情
+      <button class="icon-button" id="drawer-close" type="button" aria-label="关闭详情" title="关闭详情"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <noscript>
+    <p class="noscript">需要启用 JavaScript 才能加载通知。</p>
+  </noscript>
+
+  <script src="app.js"></script>
+</body>
+</html>
