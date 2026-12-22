@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-阶段 2「列表页」第三步已完成：列表页、内嵌静态资源、临时 `/api/items` 和 Host 校验都已跑通。`/api/items` 目前返回 mock；下一步是第四步「落库」。
+阶段 2 第四步「落库」已完成：SQLite 与 `src/store/db` 已实现全部接口，store 的 `self-test` 通过 1296 项。下一步是第五步「详情页」。
 
 ## 已完成
 
@@ -43,11 +43,16 @@
   - `tools/embed.py` 把 web 资源生成 `src/web/assets.cpp`；`server.cpp` 用静态路由表提供 `/`、`/app.css`、`/app.js`、`/api/items`、`/api/health`
   - `/api/items` 目前返回内嵌的 `web/mock.json`，忽略 `rail`/`tag` 过滤
   - Host 校验只接受 `127.0.0.1` 和 `localhost`，拒绝其他 Host，用来防 DNS 重绑定
+- 阶段 2 第四步 `src/store/db`：
+  - SQLite 3.55.0 已接入；`open`/`migrate` 完成 WAL、`busy_timeout`、外键和三张表/索引
+  - `items` 的 `upsert`/`query`/`get`、`set_state`/`due_reminders`/`stats`，以及 `record_run`、`channel_ok`/`channel_fail`、`pending_details`/`save_detail`/`count_pending` 已实现
+  - `date::now_unix` 统一取当前时间；`due_reminders` 和 `stats` 接收调用方传入的 `now`
+  - `tests/test_main.cpp` 和 `self-test` 命令；store 用例覆盖上述接口
 
 ## 当前分支
 
 - `main` 在 `2117a30`，PR #3（parse HTML 扫描与列表页解析）已 squash 合并。
-- 当前分支 `feat/web-page`：阶段 2 第三步的页面、内嵌资源、临时接口和 Host 校验。
+- 当前分支 `feat/web-page`：阶段 2 第三步页面，以及第四步落库（store、tests）。
 - 阶段 1 的 `feat/simple-http-server` 已合并（PR #1）。
 
 ## 下一步
@@ -57,7 +62,7 @@
 1. ~~列表页-抓取~~（已完成）
 2. ~~列表页-解析~~（已完成）
 3. ~~列表页-接口与页面~~（已完成；`/api/items` 暂为 mock）
-4. **落库**：SQLite、`store/db`，重启后数据还在。
+4. ~~落库~~（已完成）
 5. **详情页**：正文、字段、摘要、附件标记。
 6. **调度与提醒**：后台线程、已读/稍后/忽略、统计。
 7. **配置与打包**：`config/*.json`、`demo.db`、WebView2、Release。
@@ -72,10 +77,9 @@
 - `src/util/text.cpp` 正式版（其余函数）
 - `src/util/date.cpp` 正式版（当前是临时 `parse_loose_ymd`）
 - `src/proto/json.cpp`
-- `src/store/db.h`、`db.cpp`
 - `src/view/viewmodel.cpp`、`view_json.cpp`
 - `config/sites.json`、`tags.json`、`fields.json`
-- `tests/test_main.cpp`
+- `tests/test_main.cpp` 中其余模块的 self-test 用例（store 用例已有）
 - `docs/ai-usage.md`
 
 ## 待定
@@ -91,8 +95,14 @@
 - `/api/items` 目前返回内嵌 mock，忽略 `rail`/`tag`；接真实数据前要补 `store`/`view`/`proto/json`，并处理 `ViewModel` 的 `rails`、名称来源和 `tag=all` 归一。
 - Host 校验已防 DNS 重绑定；`POST /api/state` 实现时还要加 CSRF 校验（`Origin` 或自定义请求头）。
 - PDF 角标目前靠标题/URL 猜；等详情接口有明确字段后再改。
+- `channel_state` 读取待定：当前只有 `channel_ok`/`channel_fail` 写入；写到 `app/crawl`/调度器时确认是否需要读取 `fail_streak`、`watermark`、`last_ok_at` 做退避或续抓。需要时再定 `ChannelState` 结构和读取接口，并同步设计文档和测试。`crawl_runs` 是调试表，暂不需要读取接口。
 
 ## 最近验证
+
+2026-12-22：store/db 自测（lead 在 Windows 运行；AI 未编译）：
+
+- `self-test` 输出“通过 1296 项，失败 0 项”
+- 覆盖 `open`/`migrate`、`upsert`、`get`、`query`、`set_state`、`due_reminders`、`stats`、`record_run`、`channel_fail`、`pending_details`、`count_pending`、`channel_ok`、`save_detail`
 
 2026-12-19：列表页与临时接口（lead 在 Windows 上编译运行；AI 用 Chrome 无头模式检查页面，暗色主题）：
 
