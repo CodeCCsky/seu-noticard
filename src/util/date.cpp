@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <string>
+#include <ctime>
 
 namespace nc {
 namespace date {
@@ -27,6 +28,8 @@ int days_in_month(int year, int month) {
 }
 
 }  // namespace
+
+long long now_unix() { return static_cast<long long>(std::time(nullptr)); }
 
 bool parse_loose_ymd(const std::string& s, int year_hint, std::string& out_ymd, bool time_fmt) {
     out_ymd.clear();
@@ -86,6 +89,84 @@ bool parse_loose_ymd(const std::string& s, int year_hint, std::string& out_ymd, 
         return true;
     }
     return false;
+}
+
+std::string now_string(bool time_fmt) {
+    const std::time_t t = static_cast<time_t>(now_unix());
+    std::tm tm{};
+
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+
+    char buf[32];
+    if (time_fmt) {
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                      tm.tm_hour, tm.tm_min, tm.tm_sec);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    }
+    return buf;
+}
+
+std::string unix_to_ymd(long long t, bool time_fmt) {
+    const std::time_t t_t = static_cast<time_t>(t);
+    std::tm tm{};
+
+#ifdef _WIN32
+    localtime_s(&tm, &t_t);
+#else
+    localtime_r(&t_t, &tm);
+#endif
+
+    char buf[32];
+    if (time_fmt) {
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                      tm.tm_hour, tm.tm_min, tm.tm_sec);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    }
+    return buf;
+}
+
+long long ymd_to_unix(const std::string& ymd, bool time_fmt) {
+    int year = 0, mon = 0, day = 0, hour = 0, min = 0, sec = 0;
+    int n = 0;
+
+#ifdef _WIN32
+    // 用 sscanf_s 避免 C4996 警告
+    if (time_fmt) {
+        n = sscanf_s(ymd.c_str(), "%d-%d-%d %d:%d:%d", &year, &mon, &day, &hour, &min, &sec);
+        if (n != 6) return -1;
+    } else {
+        n = sscanf_s(ymd.c_str(), "%d-%d-%d", &year, &mon, &day);
+        if (n != 3) return -1;
+    }
+#else
+    if (time_fmt) {
+        n = std::sscanf(ymd.c_str(), "%d-%d-%d %d:%d:%d", &year, &mon, &day, &hour, &min, &sec);
+        if (n != 6) return -1;
+    } else {
+        n = std::sscanf(ymd.c_str(), "%d-%d-%d", &year, &mon, &day);
+        if (n != 3) return -1;
+    }
+#endif
+
+    std::tm tm{};
+    tm.tm_year = year - 1900;  // tm_year 是距 1900 的年数
+    tm.tm_mon = mon - 1;       // tm_mon 是 0..11
+    tm.tm_mday = day;
+    tm.tm_hour = hour;
+    tm.tm_min = min;
+    tm.tm_sec = sec;
+    tm.tm_isdst = -1;  // 让系统根据日期自动判断夏令时
+
+    std::time_t t = std::mktime(&tm);
+    if (t == static_cast<std::time_t>(-1)) return -1;
+
+    return static_cast<long long>(t);
 }
 
 }  // namespace date

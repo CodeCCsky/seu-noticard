@@ -9,6 +9,8 @@
 namespace nc {
 namespace date {
 
+long long now_unix();  // 当前 Unix 秒，全项目都从这里读时间
+
 bool parse_loose_ymd(const std::string& s, int year_hint, std::string& out_ymd,
                      bool time_fmt = false);  // 解析时间字符串，返回是否成功，成功则以"YYYY-MM-DD"格式将结果写入
                                               // out_ymd. time_fmt = true 时按照"YYYY-MM-DD HH:MM:SS"尽力处理

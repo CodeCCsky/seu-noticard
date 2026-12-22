@@ -19,6 +19,8 @@ add_executable(
     src/util/date.cpp
     src/web/assets.cpp
     third_party/sqlite3.c
+    src/store/db.cpp
+    tests/test_main.cpp
 )
 
 target_include_directories(seu-noticard PRIVATE src third_party)

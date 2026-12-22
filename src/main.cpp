@@ -9,14 +9,17 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
-#include <ctime>
 
 #include "model/types.h"
+#include "util/date.h"
 #include "util/status.h"
 #include "web/server.h"
 #include "net/http.h"
 #include "parse/html.h"
 #include "parse/list.h"
+#include "store/db.h"
+
+int run_self_test();
 
 namespace {
 
@@ -225,11 +228,10 @@ int cmd_parse_list(const Args& args) {
             return 2;
         }
     }
-    std::time_t now = std::time(nullptr);
-    std::tm lt{};
+    std::string today = nc::date::now_string();
     int year = 2026;
-    if (localtime_s(&lt, &now) == 0) {
-        year = lt.tm_year + 1900;
+    if (today.size() >= 4) {
+        year = (today[0] - '0') * 1000 + (today[1] - '0') * 100 + (today[2] - '0') * 10 + (today[3] - '0');
     } else {
         std::cerr << "获取当前年份失败，使用默认值 2026";
     }
@@ -362,6 +364,7 @@ int print_help() {
     const Entry entries[] = {
         {"", "启动本地服务"},
         {"help", "显示本地帮助"},
+        {"self-test", "运行离线自测"},
         {USAGE_TEST, "开发调试命令"},
         {USAGE_NET_FETCH, "抓取页面，打印状态码、类型和正文前 600 字节"},
         {USAGE_NET_POST, "发一条 test=1 的表单 POST，打印响应摘要"},
@@ -425,6 +428,9 @@ int main(int argc, char** argv) {
 
     if (cmd == "test") {
         return cmd_test(args);
+    }
+    if (cmd == "self-test") {
+        return run_self_test();
     }
     if (cmd == "help" || cmd == "--help") {
         return print_help();
