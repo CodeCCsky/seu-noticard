@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-阶段 2 第四步「落库」已完成：SQLite 与 `src/store/db` 已实现全部接口，store 的 `self-test` 通过 1296 项。下一步是第五步「详情页」。
+阶段 2 第五步「详情页」进行中：`decode_entities`、`truncate_utf8`、`extract_article`、`fields::extract` 和 `tag::classify` 已完成；下一步补摘要、附件标记和详情抓取衔接。
 
 ## 已完成
 
@@ -34,7 +34,7 @@
   - `absolutize_url` / `normalize_url`：相对路径、点段、默认端口、去 `#fragment`
   - `find_blocks`：class 按空白切成类名后全等匹配，同名标签配平，只返回最外层
   - `src/util/html_scan.h/.cpp`：标签边界、标签名、空白判断，`util/text` 和 `parse` 共用
-- `src/util/text.cpp` 临时补了 `upper_ascii`、`strip_tags`；`strip_tags` 按任务书 15 条用例通过，`decode_entities` 未实现；`src/util/date.cpp` 有临时 `parse_loose_ymd`，等组员正式版
+- `src/util/text.cpp` 临时补了 `upper_ascii`、`strip_tags`；`strip_tags` 按任务书 15 条用例通过，`decode_entities`、`truncate_utf8` 已补，`json_escape` 未实现；`src/util/date.cpp` 有临时 `parse_loose_ymd`，等组员正式版
 - 阶段 2 第二步 `src/parse/list.cpp`：`parse_list` 按 `ListHints` 先走 block 路径，块解析出 0 条时回退 anchor-window；`strategy`、`candidates`、`error` 按设计填写
 - 命令行改为「命令 + 子命令」，调试命令统一在 `test` 下：`test net fetch/post`、`test parse anchors/absolute/normalize/blocks/list`、`help`
 - 临时验证脚本放在 `.scratch/`，不进版本库
@@ -48,6 +48,11 @@
   - `items` 的 `upsert`/`query`/`get`、`set_state`/`due_reminders`/`stats`，以及 `record_run`、`channel_ok`/`channel_fail`、`pending_details`/`save_detail`/`count_pending` 已实现
   - `date::now_unix` 统一取当前时间；`due_reminders` 和 `stats` 接收调用方传入的 `now`
   - `tests/test_main.cpp` 和 `self-test` 命令；store 用例覆盖上述接口
+- 阶段 2 第五步「详情页」（进行中）：
+  - `util/text` 的 `decode_entities`、`truncate_utf8` 已实现并加入 self-test
+  - `parse/html::extract_article` 已实现并加入 self-test
+  - `app/tag::classify` 已实现；规则、阈值、排序、最多 3 个标签和 fallback 已加入 self-test
+  - `parse/fields::extract` 已实现；前边界、同行多标签、下一行取值、标题后备和 fixture 集成已加入 self-test
 
 ## 当前分支
 
@@ -63,7 +68,7 @@
 2. ~~列表页-解析~~（已完成）
 3. ~~列表页-接口与页面~~（已完成；`/api/items` 暂为 mock）
 4. ~~落库~~（已完成）
-5. **详情页**：正文、字段、摘要、附件标记。
+5. **详情页**：正文、字段、摘要、附件标记（进行中；正文区提取和文本工具已完成）。
 6. **调度与提醒**：后台线程、已读/稍后/忽略、统计。
 7. **配置与打包**：`config/*.json`、`demo.db`、WebView2、Release。
 
@@ -73,7 +78,6 @@
 
 ## 待建
 
-- `src/parse/fields.cpp`、`tag.cpp`；`extract_article` 未实现
 - `src/util/text.cpp` 正式版（其余函数）
 - `src/util/date.cpp` 正式版（当前是临时 `parse_loose_ymd`）
 - `src/proto/json.cpp`
@@ -84,8 +88,7 @@
 
 ## 待定
 
-- `find_anchors` 还没解实体：`href` 和 `text` 里的 `&amp;` 原样返回，等 `text::decode_entities` 写完再接上。
-- 解析层接口：`list.h` 已按 `ListHints` 落地；`fields.h`、`tag.h` 未定稿，按最小实现推进。
+- `find_anchors` 还没解实体：`href` 和 `text` 里的 `&amp;` 原样返回；`decode_entities` 已实现，下一步接上。
 - `src/util/text.cpp` 是临时实现，正式版由组员替换；替换时只改本文件，`text.h` 不变。
 - 桌面壳：WebView2，阶段 7 接入。
 - `data/demo.db`：抓取跑通后生成。
@@ -98,6 +101,11 @@
 - `channel_state` 读取待定：当前只有 `channel_ok`/`channel_fail` 写入；写到 `app/crawl`/调度器时确认是否需要读取 `fail_streak`、`watermark`、`last_ok_at` 做退避或续抓。需要时再定 `ChannelState` 结构和读取接口，并同步设计文档和测试。`crawl_runs` 是调试表，暂不需要读取接口。
 
 ## 最近验证
+
+2026-12-26：字段和标签解析（lead 在 Windows 运行；AI 未编译）：
+
+- `self-test` 输出“通过 1455 项，失败 0 项”
+- 覆盖 `tag::classify` 的评分、阈值、排序、最多 3 个标签和 fallback；`fields::extract` 的行首/边界、同行多标签、下一行取值、标题后备，以及 jobfair、转专业详情页 fixture
 
 2026-12-22：store/db 自测（lead 在 Windows 运行；AI 未编译）：
 
