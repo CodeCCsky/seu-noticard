@@ -78,7 +78,7 @@ bool decode_to_utf8(const std::string& charset, const std::string& input, std::s
     return true;
 }
 
-// WinHttp RALL 守卫
+// WinHttp RAII 守卫
 class WinHttpHandle {
 public:
     explicit WinHttpHandle(HINTERNET value = nullptr) : h_(value) {}  // 防止隐式转换
