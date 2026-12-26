@@ -2,10 +2,21 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <fstream>
+#include <iterator>
+#include <tuple>
+#include <map>
 
+#include "parse/html.h"
+#include "util/text.h"
 #include "util/date.h"
 #include "store/db.h"
 #include "util/status.h"
+#include "app/tag.h"
+#include "parse/fields.h"
+
+// 这份代码越来越长了...
+// 不过从设计上来说，所有的自动化测试确实都得丢到这里 =/
 
 namespace {
 
@@ -698,6 +709,272 @@ void test_save_detail() {
     CHECK(st.msg == "item not found");
 }
 
+struct EntityCase {
+    const char* input;
+    const char* expected;
+};
+
+void test_text_decode_entities() {
+    const EntityCase cases[] = {{"&amp;", "&"},
+                                {"&nbsp;", " "},
+                                {"&quot;", "\""},
+                                {"&apos;", "'"},
+                                {"&mdash;", "—"},
+                                {"&ndash;", "–"},
+                                {"&hellip;", "…"},
+                                {"&middot;", "·"},
+                                {"&#20013;", "中"},
+                                {"&#x4E2D;", "中"},
+                                {"&#x1F600;", "😀"},
+                                {"&amp;lt;", "&lt;"},
+                                {"&#;", "&#;"},
+                                {"&#xZZ;", "&#xZZ;"},
+                                {"&unknown;", "&unknown;"},
+                                {"&amp", "&amp"},
+                                {"&#xD800;", "&#xD800;"},
+                                {"&#x110000;", "&#x110000;"},
+                                {"&lt;", "<"},
+                                {"&gt;", ">"}};
+
+    for (const auto& c : cases) {
+        CHECK(nc::text::decode_entities(c.input) == std::string(c.expected));
+    }
+}
+
+struct TruncateCase {
+    const char* input;
+    std::size_t max_cp;
+    const char* expected;
+};
+
+void test_text_truncate_utf8() {
+    const TruncateCase cases[] = {
+        {"", 0, ""},         {"abc", 0, ""},      {"abc", 2, "ab"},
+        {"abc", 5, "abc"},   {"你好", 1, "你"},  // 主要看这个会不会被截断
+        {"你好", 2, "你好"}, {"你好", 5, "你好"}, {"😀好", 1, "😀"},
+    };
+
+    for (const auto& c : cases) {
+        CHECK(nc::text::truncate_utf8(c.input, c.max_cp) == c.expected);
+    }
+}
+
+void test_parse_extract_article() {
+    const std::string html = R"(<div class="wp_articlecontent"><p>正文</p></div>)";
+    const std::vector<std::string> hints = {"wp_articlecontent"};
+    CHECK(nc::parse::extract_article(html, hints) ==
+          "<p>正文</p>");  // 花括号里的逗号不会被当作括号内的逗号，宏展开会出错...
+
+    const std::string nested = R"(<div class="wp_articlecontent"><div>内层</div>后文</div>)";
+    CHECK(nc::parse::extract_article(nested, hints) == "<div>内层</div>后文");
+
+    const std::vector<std::string> missing = {"not-here"};
+    CHECK(nc::parse::extract_article(html, missing).empty());
+
+    // 真实页面备份
+    std::ifstream in("fixtures/detail_jwc_xueji_20261014.htm", std::ios::binary);
+    CHECK(in.good());
+    if (in) {
+        std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        CHECK(!page.empty());
+        CHECK(!nc::parse::extract_article(page, hints).empty());
+    }
+}
+
+bool check_tag_classify_out(const std::string& title, const std::string& text,
+                            const std::vector<nc::config::TagRule>& rules, int threshold,
+                            const std::vector<std::string>& expected) {
+    std::vector<std::string> out;
+    nc::tag::classify(title, text, rules, threshold, &out);
+    CHECK(out.size() == expected.size());
+    if (out.size() != expected.size()) return false;
+    for (std::size_t i = 0; i < expected.size(); i++) {
+        CHECK(out[i] == expected[i]);
+    }
+    return true;
+}
+
+void test_tag_classify() {
+    std::vector<nc::config::TagRule> tagrules = {{"a", "A_1", {"甲", "乙"}},
+                                                 {"b", "B_2", {"丙"}},
+                                                 {"c", "C_3", {"丁"}},
+                                                 {"d", "D_4", {"戊", "己"}},
+                                                 {"other", "其他", {}}};
+    std::vector<std::vector<std::string>> expected_cases = {{"other"},       {"other"},       {"other"}, {"b"},
+                                                            {"a"},           {"b"},           {"a"},     {"a", "b"},
+                                                            {"a", "b", "c"}, {"a", "b", "c"}, {"other"}, {"other"}};
+
+    // 没有可命中的关键词（这个神必定型文真的能命中关键词吗...?）
+    std::string title = "会赢的！";
+    std::string text =
+        "茈发动前的41秒内，新宿再次响起了五条悟的吟唱。“九纲”“偏光”“乌与声明”“表里之间”，宿傩明白自己再也没有任何机会阻"
+        "止茈的诞生了，无限制的虚式如同核爆一般在新宿亮起冲天的光芒，魔虚罗的轮盘在茈中灰飞烟灭，废墟之中，全力护住自己"
+        "的宿傩无力的靠在残破的建筑上支持身体，他的左手和大腿都被这一击吞噬殆尽，同样伤痕累累的五条悟出现在宿傩面前，宿"
+        "傩立刻强迫自己不再倚靠墙壁，堂堂正正站在五条悟面前，但是在咒力同源的影响下，五条悟所承受的伤害被大大削弱，在反"
+        "转术式的治疗下五条悟的身体再次恢复，对五条悟来说，决定性的一击远距离“茈”只是其即兴创作，结果魔虚罗被秒， "
+        "“看来完成的还算不错”，谁能想到魔虚罗和宿傩发了疯阻止的只是五条悟刚刚开发的技能， "
+        "五条悟在茈发动前的短短41秒内见招拆招，完成了数个几乎可以编入教科书的随机应变操作。虎杖呆呆的看着屏幕仍不可置信"
+        "，“也就是说……”，“没错，是五条悟赢了！”";
+
+    if (!check_tag_classify_out(title, text, tagrules, 5, expected_cases[0])) {
+        return;
+    }
+
+    title = "";
+    text = "";
+    if (!check_tag_classify_out(title, text, tagrules, 2, expected_cases[1])) {
+        return;
+    }
+
+    title = "";
+    text = "丙";
+    if (!check_tag_classify_out(title, text, tagrules, 2, expected_cases[2])) {
+        return;
+    }
+
+    title = "";
+    text = "丙";
+    if (!check_tag_classify_out(title, text, tagrules, 1, expected_cases[3])) {
+        return;
+    }
+
+    title = "甲";
+    text = "";
+    if (!check_tag_classify_out(title, text, tagrules, 3, expected_cases[4])) {
+        return;
+    }
+
+    title = "丙";
+    text = "丙";
+    if (!check_tag_classify_out(title, text, tagrules, 4, expected_cases[5])) {
+        return;
+    }
+
+    title = "甲乙";
+    text = "";
+    if (!check_tag_classify_out(title, text, tagrules, 6, expected_cases[6])) {
+        return;
+    }
+
+    title = "甲丙";
+    text = "甲";
+    if (!check_tag_classify_out(title, text, tagrules, 2, expected_cases[7])) {
+        return;
+    }
+
+    title = "甲乙丙丁";
+    text = "丙戊己";
+    if (!check_tag_classify_out(title, text, tagrules, 2, expected_cases[8])) {
+        return;
+    }
+
+    title = "甲丙丁戊";
+    text = "";
+    if (!check_tag_classify_out(title, text, tagrules, 2, expected_cases[9])) {
+        return;
+    }
+
+    title = "甲";
+    text = "";
+    if (!check_tag_classify_out(title, text, tagrules, 4, expected_cases[10])) {
+        return;
+    }
+
+    title = "甲乙丙丁戊己";
+    text = "";
+    if (!check_tag_classify_out(title, text, std::vector<nc::config::TagRule>(), 2, expected_cases[11])) {
+        return;
+    }
+}
+
+void check_fields(const nc::Card& card, const nc::Card& expected) {
+    CHECK(card.time == expected.time);
+    // std::cout << card.time << " " << expected.time << "\n";
+    CHECK(card.place == expected.place);
+    // std::cout << card.place << " " << expected.place << "\n";
+    CHECK(card.host == expected.host);
+    // std::cout << card.host << " " << expected.host << "\n";
+    CHECK(card.deadline == expected.deadline);
+    // std::cout << card.deadline << " " << expected.deadline << "\n";
+    CHECK(card.confidence == expected.confidence);
+    // std::cout << card.confidence << " " << expected.confidence << "\n";
+    CHECK(card.source == 0);
+    CHECK(card.tags.empty());
+}
+
+void test_fields_extract() {
+    std::vector<std::tuple<std::string, std::string, nc::Card>> test_datas = {
+        {"", "时间：2026-09-16 19:00", nc::Card{"2026-09-16 19:00", "", "", "", {}, 0, 25}},
+        {"", "时间:2026-09-16", nc::Card{"2026-09-16", "", "", "", {}, 0, 25}},
+        {"", "2、申请时间：2026年9月16日", nc::Card{"2026年9月16日", "", "", "", {}, 0, 25}},
+        {"", "（1）主办单位：教务处", nc::Card{"", "", "教务处", "", {}, 0, 25}},
+        {"", "时间：2026-09-16 19:00 地点：九龙湖", nc::Card{"2026-09-16 19:00", "九龙湖", "", "", {}, 0, 50}},
+        {"", "时间：\n\n2026-09-16", nc::Card{"2026-09-16", "", "", "", {}, 0, 25}},
+        {"", "时间：\n地点：九龙湖", nc::Card{"", "九龙湖", "", "", {}, 0, 25}},
+        {"", "发布时间：2025-10-23", nc::Card{"", "", "", "", {}, 0, 0}},
+        {"", "地点：九龙湖 时间：2026-09-16", nc::Card{"2026-09-16", "九龙湖", "", "", {}, 0, 50}},
+        {"地点：标题地点", "地点：正文地点", nc::Card{"", "正文地点", "", "", {}, 0, 25}},
+        {"", "时间：2026-09-16 19:00 地点：九龙湖 主办单位：教务处 截止日期：2026-10-01",
+         nc::Card{"2026-09-16 19:00", "九龙湖", "教务处", "2026-10-01", {}, 0, 100}},
+        {"地点：九龙湖", "时间：2026-09-16", nc::Card{"2026-09-16", "九龙湖", "", "", {}, 0, 50}}};
+
+    std::map<std::string, std::vector<std::string>> aliases;
+    aliases["time"] = {"时间", "申请时间"};
+    aliases["place"] = {"地点"};
+    aliases["host"] = {"主办单位"};
+    aliases["deadline"] = {"截止日期"};
+    for (const auto& data : test_datas) {
+        // std::cout << "====\n\"" << std::get<0>(data) << "\"  \"" << std::get<1>(data) << "\"\n";
+        nc::Card card = nc::fields::extract(std::get<0>(data), std::get<1>(data), aliases);
+        check_fields(card, (std::get<2>(data)));
+    }
+}
+
+void test_fields_extract_fixture() {
+    const std::vector<std::string> hints = {"wp_articlecontent"};
+
+    std::map<std::string, std::vector<std::string>> aliases;
+    aliases["time"] = {"时间", "申请时间"};
+    aliases["place"] = {"地点"};
+
+    // block scope，手动创建一个局部作用域
+    {
+        std::ifstream in("fixtures/detail_xsc_jobfair_20251023.htm", std::ios::binary);
+        CHECK(in.good());
+        if (!in) return;
+
+        std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string html = nc::parse::extract_article(page, hints);
+        CHECK(!html.empty());
+
+        std::string body = nc::text::decode_entities(nc::text::strip_tags(html));
+        CHECK(!body.empty());
+
+        nc::Card card = nc::fields::extract("", body, aliases);
+        CHECK(card.time.find("2025年10月25日") != std::string::npos);
+        CHECK(card.place.find("东南大学九龙湖校区") != std::string::npos);
+        CHECK(card.confidence == 50);
+    }
+
+    {
+        std::ifstream in("fixtures/detail_jwc_zhuanzhuanye_20260916.htm", std::ios::binary);
+        CHECK(in.good());
+        if (!in) return;
+
+        std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string html = nc::parse::extract_article(page, hints);
+        CHECK(!html.empty());
+
+        std::string body = nc::text::decode_entities(nc::text::strip_tags(html));
+        CHECK(!body.empty());
+
+        nc::Card card = nc::fields::extract("", body, aliases);
+        CHECK(card.time.find("2026年9月16日") != std::string::npos);
+        CHECK(card.time.find("2026年9月18日") != std::string::npos);
+        CHECK(card.confidence == 25);
+    }
+}
+
 }  // namespace
 
 int run_self_test() {
@@ -745,6 +1022,24 @@ int run_self_test() {
 
     std::cout << "test_save_detail...\n";
     test_save_detail();
+
+    std::cout << "test_text_decode_entities...\n";
+    test_text_decode_entities();
+
+    std::cout << "test_text_truncate_utf8...\n";
+    test_text_truncate_utf8();
+
+    std::cout << "test_parse_extract_article...\n";
+    test_parse_extract_article();
+
+    std::cout << "test_tag_classify...\n";
+    test_tag_classify();
+
+    std::cout << "test_fields_extract...\n";
+    test_fields_extract();
+
+    std::cout << "test_fields_extract_fixture...\n";
+    test_fields_extract_fixture();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
