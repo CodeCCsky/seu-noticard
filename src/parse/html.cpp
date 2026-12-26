@@ -362,5 +362,10 @@ std::vector<Block> find_blocks(const std::string& html, const std::vector<std::s
     return out;
 }
 
+std::string extract_article(const std::string& html, const std::vector<std::string>& class_hints) {
+    const std::vector<Block> blocks = find_blocks(html, class_hints);
+    return blocks.empty() ? std::string() : blocks.front().html;
+}
+
 }  // namespace parse
 }  // namespace nc
