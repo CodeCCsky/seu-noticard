@@ -6,6 +6,7 @@
 #include <string>
 #include <cstdint>
 #include <utility>
+#include <cstdio>
 
 #include "util/html_scan.h"
 
@@ -286,6 +287,33 @@ std::string truncate_utf8(const std::string& s, std::size_t max_cp) {
     }
     return s;
 }
+
+std::string json_escape(const std::string& s){
+    std::string out;
+    for(std::size_t i = 0; i<s.size();i++){
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        switch (c)
+        {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\b': out += "\\b"; break;
+        case '\f': out += "\\f"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if(c<0x20){
+                char buf[7];
+                std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
+                out+=buf;
+            }else{
+                out.push_back(c);
+            }
+        }
+    }
+    return out;
+}
+
 
 }  // namespace text
 }  // namespace nc
