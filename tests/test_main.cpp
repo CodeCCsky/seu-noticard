@@ -14,6 +14,7 @@
 #include "util/status.h"
 #include "app/tag.h"
 #include "parse/fields.h"
+#include "proto/json.h"
 
 // 这份代码越来越长了...
 // 不过从设计上来说，所有的自动化测试确实都得丢到这里 =/
@@ -975,6 +976,85 @@ void test_fields_extract_fixture() {
     }
 }
 
+void test_json_escape() {
+    CHECK(nc::text::json_escape("a\"b\\c") == "a\\\"b\\\\c");
+    CHECK(nc::text::json_escape("a\nb\tc") == "a\\nb\\tc");
+    CHECK(nc::text::json_escape("/") == "/");
+    CHECK(nc::text::json_escape("中文") == "中文");
+    CHECK(nc::text::json_escape(std::string("\x01", 1)) == "\\u0001");
+}
+
+void test_json() {
+    CHECK(nc::Json().dump() == "null");
+    CHECK(nc::Json::boolean(true).dump() == "true");
+    CHECK(nc::Json::num(3000).dump() == "3000");
+    CHECK(nc::Json::str("a\"b\n").dump() == "\"a\\\"b\\n\"");
+
+    nc::Json arr = nc::Json::array();
+    arr.push(nc::Json::num(1));
+    arr.push(nc::Json::str("x"));
+    CHECK(arr.dump() == "[1,\"x\"]");
+
+    nc::Json obj = nc::Json::object();
+    obj.set("a", nc::Json::num(1));
+    CHECK(obj.dump() == "{\"a\":1}");
+
+    // Parse
+    nc::Json out;
+    std::string err;
+
+    CHECK(nc::Json::parse("null", &out, &err));
+    CHECK(out.is_null());
+
+    CHECK(nc::Json::parse("true", &out, &err));
+    CHECK(out.as_bool() == true);
+
+    CHECK(nc::Json::parse("123", &out, &err));
+    CHECK(out.as_num() == 123.0);
+
+    CHECK(nc::Json::parse("\"中文\\n\"", &out, &err));
+    CHECK(out.as_str() == "中文\n");
+
+    CHECK(nc::Json::parse("[1, {\"a\": true}, []]", &out, &err));
+    CHECK(out.type() == nc::Json::Arr);
+
+    CHECK(!nc::Json::parse("01", &out, &err));
+    CHECK(out.is_null());
+
+    CHECK(!nc::Json::parse("{\"a\": 1,}", &out, &err));
+    CHECK(!nc::Json::parse("\"\\uD800\"", &out, &err));
+    CHECK(!nc::Json::parse("1 2", &out, &err));
+    CHECK(!nc::Json::parse("[1,", &out, &err));
+
+    nc::Json::parse("\"\\u4e2d\\u6587\"", &out, &err);
+    CHECK(out.as_str() == "中文");
+
+    nc::Json::parse("\"\\uD83D\\uDE00\"", &out, &err);
+    CHECK(out.as_str() == "😀");
+
+    CHECK(nc::Json::parse("0", &out, &err));
+    CHECK(nc::Json::parse("-1", &out, &err));
+    CHECK(nc::Json::parse("1.5", &out, &err));
+    CHECK(nc::Json::parse("1e3", &out, &err));
+
+    CHECK(!nc::Json::parse("01", &out, &err));
+    CHECK(!nc::Json::parse(".5", &out, &err));
+    CHECK(!nc::Json::parse("1.", &out, &err));
+    CHECK(!nc::Json::parse("1e", &out, &err));
+    CHECK(!nc::Json::parse("+1", &out, &err));
+    CHECK(out.is_null());
+
+    CHECK(nc::Json::parse("{}", &out, &err));
+    CHECK(nc::Json::parse("{\"a\": 1, \"b\": [true, null]}", &out, &err));
+    CHECK(out.type() == nc::Json::Obj);
+    CHECK(out.get("a") != nullptr);
+    CHECK(out.get("a")->as_num() == 1.0);
+
+    CHECK(!nc::Json::parse("{\"a\": 1,}", &out, &err));
+    CHECK(!nc::Json::parse("{\"a\" 1}", &out, &err));
+    CHECK(!nc::Json::parse("{a: 1}", &out, &err));
+}
+
 }  // namespace
 
 int run_self_test() {
@@ -1040,6 +1120,12 @@ int run_self_test() {
 
     std::cout << "test_fields_extract_fixture...\n";
     test_fields_extract_fixture();
+
+    std::cout << "test_json_escape...\n";
+    test_json_escape();
+
+    std::cout << "test_json...\n";
+    test_json();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
