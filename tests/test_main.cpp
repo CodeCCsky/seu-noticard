@@ -6,6 +6,7 @@
 #include <iterator>
 #include <tuple>
 #include <map>
+#include <cstdio>
 
 #include "parse/html.h"
 #include "util/text.h"
@@ -15,6 +16,7 @@
 #include "app/tag.h"
 #include "parse/fields.h"
 #include "proto/json.h"
+#include "app/config.h"
 
 // 这份代码越来越长了...
 // 不过从设计上来说，所有的自动化测试确实都得丢到这里 =/
@@ -1055,6 +1057,134 @@ void test_json() {
     CHECK(!nc::Json::parse("{a: 1}", &out, &err));
 }
 
+bool write_text_file(const std::string& path, const std::string& text) {
+    std::ofstream out(path.c_str(), std::ios::binary | std::ios::trunc);
+    if (!out) {
+        return false;
+    }
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    return out.good();
+}
+
+void test_config_create_and_load() {
+    const std::string dir = ".scratch/config_test_default";
+
+    nc::Status st = nc::config::create_default_config(dir);
+    CHECK(st.ok);
+
+    nc::config::Config cfg;
+    st = nc::config::load_config(dir, &cfg);
+    CHECK(st.ok);
+
+    CHECK(cfg.sites.size() == 2);
+    CHECK(cfg.tags.size() == 8);
+    CHECK(cfg.tag_threshold == 2);
+    CHECK(cfg.rate_limit_ms == 3000);
+    CHECK(cfg.timeout_ms == 20000);
+    CHECK(cfg.detail_limit == 60);
+    CHECK(cfg.field_aliases.size() >= 4);
+
+    if (!cfg.sites.empty()) {
+        CHECK(cfg.sites[0].host == "https://jwc.seu.edu.cn");
+        CHECK(cfg.sites[0].channels.size() == 2);
+    }
+    CHECK(cfg.field_aliases["time"].size() > 0);
+}
+
+void test_config_missing_files() {
+    const std::string dir = ".scratch/config_test_missing";
+
+    std::remove((dir + "/sites.json").c_str());
+    std::remove((dir + "/tags.json").c_str());
+    std::remove((dir + "/fields.json").c_str());
+
+    nc::config::Config cfg;
+    nc::Status st = nc::config::load_config(dir, &cfg);
+    CHECK(st.ok);
+    CHECK(cfg.sites.size() == 2);
+    CHECK(cfg.tags.size() == 8);
+    CHECK(cfg.tag_threshold == 2);
+    CHECK(cfg.rate_limit_ms == 3000);
+    CHECK(cfg.timeout_ms == 20000);
+    CHECK(cfg.detail_limit == 60);
+}
+
+void test_config_threshold_override() {
+    const std::string dir = ".scratch/config_test_threshold";
+
+    nc::Status st = nc::config::create_default_config(dir);
+    CHECK(st.ok);
+
+    const std::string tags =
+        R"JSON({
+  "threshold": 5,
+  "tags": [
+    {"key": "course", "name": "选课", "kw": ["选课"]},
+    {"key": "other", "name": "其他", "kw": []}
+  ]
+})JSON";
+    CHECK(write_text_file(dir + "/tags.json", tags));
+
+    nc::config::Config cfg;
+    st = nc::config::load_config(dir, &cfg);
+    CHECK(st.ok);
+    CHECK(cfg.tag_threshold == 5);
+    CHECK(cfg.tags.size() == 2);
+
+    // create_default_config 要求覆盖，而不是保留旧文件
+    st = nc::config::create_default_config(dir);
+    CHECK(st.ok);
+
+    st = nc::config::load_config(dir, &cfg);
+    CHECK(st.ok);
+    CHECK(cfg.tag_threshold == 2);
+    CHECK(cfg.tags.size() == 8);
+}
+
+void test_config_invalid_json() {
+    const std::string dir = ".scratch/config_test_bad_json";
+
+    nc::Status st = nc::config::create_default_config(dir);
+    CHECK(st.ok);
+    CHECK(write_text_file(dir + "/sites.json", "{ bad json"));
+
+    nc::config::Config cfg;
+    cfg.tag_threshold = 77;
+
+    st = nc::config::load_config(dir, &cfg);
+    CHECK(!st.ok);
+    CHECK(st.msg.find("sites.json") != std::string::npos);
+    CHECK(cfg.tag_threshold == 77);
+}
+
+void test_config_invalid_host() {
+    const std::string dir = ".scratch/config_test_bad_host";
+
+    nc::Status st = nc::config::create_default_config(dir);
+    CHECK(st.ok);
+
+    const std::string bad_sites =
+        R"JSON({
+  "sites": [
+    {
+      "key": "x", "name": "X", "host": "x.example.com",
+      "channels": [
+        {"key": "c", "url": "/c", "itemClass": ["row"], "contentClass": ["body"]}
+      ]
+    }
+  ]
+})JSON";
+    CHECK(write_text_file(dir + "/sites.json", bad_sites));
+
+    nc::config::Config cfg;
+    cfg.tag_threshold = 88;
+
+    st = nc::config::load_config(dir, &cfg);
+    CHECK(!st.ok);
+    CHECK(st.msg.find("host") != std::string::npos);
+    CHECK(cfg.tag_threshold == 88);
+}
+
 }  // namespace
 
 int run_self_test() {
@@ -1126,6 +1256,21 @@ int run_self_test() {
 
     std::cout << "test_json...\n";
     test_json();
+
+    std::cout << "test_config_create_and_load...\n";
+    test_config_create_and_load();
+
+    std::cout << "test_config_missing_files...\n";
+    test_config_missing_files();
+
+    std::cout << "test_config_threshold_override...\n";
+    test_config_threshold_override();
+
+    std::cout << "test_config_invalid_json...\n";
+    test_config_invalid_json();
+
+    std::cout << "test_config_invalid_host...\n";
+    test_config_invalid_host();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
