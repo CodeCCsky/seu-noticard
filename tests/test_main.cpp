@@ -17,6 +17,7 @@
 #include "parse/fields.h"
 #include "proto/json.h"
 #include "app/config.h"
+#include "app/crawl.h"
 
 // 这份代码越来越长了...
 // 不过从设计上来说，所有的自动化测试确实都得丢到这里 =/
@@ -1185,6 +1186,102 @@ void test_config_invalid_host() {
     CHECK(cfg.tag_threshold == 88);
 }
 
+std::string read_fixture(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        return std::string();
+    }
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+void test_crawl_process_detail() {
+    nc::config::Config cfg;
+    cfg.field_aliases["time"] = {"时间"};
+    cfg.field_aliases["place"] = {"地点"};
+    cfg.field_aliases["host"] = {"主办"};
+    cfg.field_aliases["deadline"] = {"截止"};
+    cfg.tags.push_back(nc::config::TagRule{"course", "选课", {"选课"}});
+    cfg.tag_threshold = 2;
+
+    nc::config::ChannelConfig channel;
+    channel.content_class.push_back("wp_articlecontent");
+
+    nc::RawItem item;
+    item.title = "选课通知";
+
+    const std::string html =
+        "<div class='wp_articlecontent'><p>时间：2026-09-16 19:00 地点：九龙湖</p>"
+        "<p>主办：教务处 截止：2026-10-01</p><p>选课通知</p></div>";
+
+    nc::crawl::DetailResult r = nc::crawl::process_detail(item, html, cfg, channel);
+
+    CHECK(r.status == 1);
+    CHECK(!r.summary.empty());
+    CHECK(r.card.time == "2026-09-16 19:00");
+    CHECK(r.card.place == "九龙湖");
+    CHECK(r.has_attachment == false);
+    CHECK(r.card.tags.size() == 1);
+}
+
+void test_crawl_process_detail_pdf() {
+    nc::config::Config cfg;
+    nc::config::ChannelConfig channel;
+    channel.content_class.push_back("wp_articlecontent");
+
+    nc::RawItem item;
+    item.title = "PDF 通知";
+
+    // 内嵌 PDF：正文可能有 pdfsrc，不一定有 <a>
+    {
+        const std::string page = read_fixture("fixtures/detail_jwc_pdf_20261030.htm");
+        CHECK(!page.empty());
+
+        nc::crawl::DetailResult r = nc::crawl::process_detail(item, page, cfg, channel);
+
+        //std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
+        //          << r.card.tags.size() << "\n";
+        CHECK(r.status == 3);
+        CHECK(r.summary.empty());
+        CHECK(r.has_attachment == true);
+        CHECK(r.card.time.empty());
+        CHECK(r.card.tags.empty());
+    }
+
+    // 纯附件页：正文只有一个 .pdf 链接
+    {
+        const std::string page = read_fixture("fixtures/detail_xsc_pdf_20250814.htm");
+        CHECK(!page.empty());
+
+        nc::crawl::DetailResult r = nc::crawl::process_detail(item, page, cfg, channel);
+
+        //std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
+        //          << r.card.tags.size() << "\n";
+        CHECK(r.status == 3);
+        CHECK(r.summary.empty());
+        CHECK(r.has_attachment == true);
+        CHECK(r.card.time.empty());
+        CHECK(r.card.tags.empty());
+    }
+}
+
+void test_crawl_process_detail_normal_link() {
+    nc::config::Config cfg;
+    nc::config::ChannelConfig channel;
+    channel.content_class.push_back("wp_articlecontent");
+
+    nc::RawItem item;
+    item.title = "通知";
+
+    const std::string html =
+        "<div class='wp_articlecontent'><p>正文内容 "
+        "<a href='/notice.html'>查看通知</a></p></div>";
+
+    nc::crawl::DetailResult r = nc::crawl::process_detail(item, html, cfg, channel);
+
+    CHECK(r.status == 1);
+    CHECK(r.has_attachment == false);
+}
+
 }  // namespace
 
 int run_self_test() {
@@ -1271,6 +1368,15 @@ int run_self_test() {
 
     std::cout << "test_config_invalid_host...\n";
     test_config_invalid_host();
+
+    std::cout << "test_crawl_process_detail...\n";
+    test_crawl_process_detail();
+
+    std::cout << "test_crawl_process_detail_pdf...\n";
+    test_crawl_process_detail_pdf();
+
+    std::cout << "test_crawl_process_detail_normal_link...\n";
+    test_crawl_process_detail_normal_link();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
