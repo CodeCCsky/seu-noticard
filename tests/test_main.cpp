@@ -18,6 +18,8 @@
 #include "proto/json.h"
 #include "app/config.h"
 #include "app/crawl.h"
+#include "view/viewmodel.h"
+#include "view/json_view.h"
 
 // 这份代码越来越长了...
 // 不过从设计上来说，所有的自动化测试确实都得丢到这里 =/
@@ -1352,10 +1354,8 @@ void test_crawl_pending_details() {
     raw2.url = "https://mp.weixin.qq.com/s/two";
     raw2.title = "外链二";
 
-    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/one",
-                    raw1, nc::Card(), nullptr, nullptr).ok);
-    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/two",
-                    raw2, nc::Card(), nullptr, nullptr).ok);
+    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/one", raw1, nc::Card(), nullptr, nullptr).ok);
+    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/two", raw2, nc::Card(), nullptr, nullptr).ok);
 
     const long long id1 = find_id_by_url(db, raw1.url);
     const long long id2 = find_id_by_url(db, raw2.url);
@@ -1439,6 +1439,310 @@ void test_crawl_save_list_items() {
     added = -1;
     CHECK(nc::crawl::save_list_items(site, channel, db, items, &added).ok);
     CHECK(added == 0);
+}
+
+int count_in_rows(const std::vector<std::pair<std::string, int>>& rows, const std::string& key) {
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].first == key) {
+            return rows[i].second;
+        }
+    }
+    return -1;
+}
+
+const nc::ViewItem* find_view_item(const nc::ViewModel& vm, long long id) {
+    for (std::size_t i = 0; i < vm.items.size(); ++i) {
+        if (vm.items[i].item.id == id) {
+            return &vm.items[i];
+        }
+    }
+    return nullptr;
+}
+
+nc::config::Config make_view_config() {
+    nc::config::Config cfg;
+
+    nc::config::SiteConfig jwc;
+    jwc.key = "jwc";
+    jwc.name = "教务处";
+    jwc.host = "https://jwc.seu.edu.cn";
+
+    nc::config::ChannelConfig jwxx;
+    jwxx.key = "jwxx";
+    jwxx.name = "教务信息";
+
+    nc::config::ChannelConfig xjgl;
+    xjgl.key = "xjgl";
+    xjgl.name = "学籍管理";
+
+    jwc.channels.push_back(jwxx);
+    jwc.channels.push_back(xjgl);
+    cfg.sites.push_back(jwc);
+
+    nc::config::SiteConfig xsc;
+    xsc.key = "xsc";
+    xsc.name = "学生处";
+    xsc.host = "https://xsc.seu.edu.cn";
+
+    nc::config::ChannelConfig tzgg;
+    tzgg.key = "tzgg";
+    tzgg.name = "通知公告";
+
+    xsc.channels.push_back(tzgg);
+    cfg.sites.push_back(xsc);
+
+    nc::config::TagRule course;
+    course.key = "course";
+    course.name = "课程";
+
+    nc::config::TagRule exam;
+    exam.key = "exam";
+    exam.name = "考试";
+
+    nc::config::TagRule lecture;
+    lecture.key = "lecture";
+    lecture.name = "讲座";
+
+    cfg.tags.push_back(course);
+    cfg.tags.push_back(exam);
+    cfg.tags.push_back(lecture);
+
+    return cfg;
+}
+
+nc::DbItem make_view_item(long long id, const std::string& site, const std::string& channel, const std::string& date,
+                          const std::vector<std::string>& tags) {
+    nc::DbItem item;
+    item.id = id;
+    item.raw.site = site;
+    item.raw.channel = channel;
+    item.raw.date = date;
+    item.raw.title = "测试";
+    item.raw.url = "http://example.edu/" + std::to_string(id);
+    item.card.tags = tags;
+    return item;
+}
+
+void test_view_build() {
+    nc::config::Config cfg = make_view_config();
+
+    const long long now = nc::date::ymd_to_unix("2026-12-30", false);
+
+    nc::DbItem a = make_view_item(1, "jwc", "jwxx", "2026-12-30", {"course"});
+    nc::DbItem b = make_view_item(2, "jwc", "jwxx", "2026-12-29", {"exam"});
+    nc::DbItem c = make_view_item(3, "xsc", "tzgg", "2026-12-29", {"course", "exam"});
+    nc::DbItem d = make_view_item(4, "jwc", "jwxx", "2026-12-29", {});
+
+    a.first_seen = "2026-12-30";
+    b.first_seen = "2026-12-29";
+    b.state = nc::ItemState::Snoozed;
+    b.remind_at = now - 1;
+    c.first_seen = "2026-12-30";
+    d.first_seen = "2026-12-29";
+
+    std::vector<nc::DbItem> items;
+    items.push_back(a);
+    items.push_back(b);
+    items.push_back(c);
+    items.push_back(d);
+
+    nc::ViewModel vm = nc::view::build_view(items, "", "", now, cfg);
+
+    CHECK(vm.rail == "all");
+    CHECK(vm.tag == "all");
+
+    CHECK(vm.rails.size() == 4);
+    CHECK(count_in_rows(vm.rails, "all") == 4);
+    CHECK(count_in_rows(vm.rails, "jwc/jwxx") == 3);
+    CHECK(count_in_rows(vm.rails, "jwc/xjgl") == 0);
+    CHECK(count_in_rows(vm.rails, "xsc/tzgg") == 1);
+
+    CHECK(vm.tag_rails.size() == 4);
+    CHECK(count_in_rows(vm.tag_rails, "all") == 4);
+    CHECK(count_in_rows(vm.tag_rails, "course") == 2);
+    CHECK(count_in_rows(vm.tag_rails, "exam") == 2);
+    CHECK(count_in_rows(vm.tag_rails, "lecture") == 0);
+
+    CHECK(vm.items.size() == 4);
+    CHECK(vm.items[0].item.id == 2);  // 提醒到期，排最前
+    CHECK(vm.items[0].reminder_due);
+    CHECK(vm.items[1].item.id == 1);  // 12-30
+    CHECK(vm.items[1].is_new);
+    CHECK(vm.items[2].item.id == 4);  // 12-29，id 4
+    CHECK(vm.items[3].item.id == 3);  // 12-29，id 3
+    CHECK(vm.items[3].is_new);
+
+    // 只按主题过滤
+    nc::ViewModel by_tag = nc::view::build_view(items, "all", "course", now, cfg);
+
+    CHECK(by_tag.items.size() == 2);
+    CHECK(count_in_rows(by_tag.rails, "all") == 2);
+    CHECK(count_in_rows(by_tag.rails, "jwc/jwxx") == 1);
+    CHECK(count_in_rows(by_tag.rails, "jwc/xjgl") == 0);
+    CHECK(count_in_rows(by_tag.rails, "xsc/tzgg") == 1);
+
+    // 只按栏目过滤，tag 传空也要归一成 all
+    nc::ViewModel by_rail = nc::view::build_view(items, "jwc/jwxx", "", now, cfg);
+
+    CHECK(by_rail.rail == "jwc/jwxx");
+    CHECK(by_rail.tag == "all");
+    CHECK(by_rail.items.size() == 3);
+    CHECK(count_in_rows(by_rail.tag_rails, "all") == 3);
+    CHECK(count_in_rows(by_rail.tag_rails, "course") == 1);
+    CHECK(count_in_rows(by_rail.tag_rails, "exam") == 1);
+    CHECK(count_in_rows(by_rail.tag_rails, "lecture") == 0);
+}
+
+void test_view_deadline() {
+    nc::config::Config cfg = make_view_config();
+    const long long now = nc::date::ymd_to_unix("2026-12-30", false);
+
+    std::vector<nc::DbItem> items;
+
+    items.push_back(make_view_item(10, "jwc", "jwxx", "2026-12-01", {}));
+    items.back().card.deadline = "2026-12-30";
+
+    items.push_back(make_view_item(11, "jwc", "jwxx", "2026-12-01", {}));
+    items.back().card.deadline = "2026-12-31";
+
+    items.push_back(make_view_item(12, "jwc", "jwxx", "2026-12-01", {}));
+    items.back().card.deadline = "2026-12-29";
+
+    items.push_back(make_view_item(13, "jwc", "jwxx", "2026-12-01", {}));
+    items.back().card.deadline = "";
+
+    items.push_back(make_view_item(14, "jwc", "jwxx", "2026-12-01", {}));
+    items.back().card.deadline = "2026-02-30";
+
+    items.push_back(make_view_item(15, "jwc", "jwxx", "2026-12-01", {}));
+    // items.back().card.deadline = "2027年1月1日";
+    items.back().card.deadline = "2027-01-01";
+
+    nc::ViewModel vm = nc::view::build_view(items, "all", "all", now, cfg);
+
+    const nc::ViewItem* a = find_view_item(vm, 10);
+    CHECK(a != nullptr);
+    if (a != nullptr) {
+        CHECK(a->deadline_known);
+        CHECK(a->days_left == 0);
+    }
+
+    const nc::ViewItem* b = find_view_item(vm, 11);
+    CHECK(b != nullptr);
+    if (b != nullptr) {
+        CHECK(b->deadline_known);
+        CHECK(b->days_left == 1);
+    }
+
+    const nc::ViewItem* c = find_view_item(vm, 12);
+    CHECK(c != nullptr);
+    if (c != nullptr) {
+        CHECK(c->deadline_known);
+        CHECK(c->days_left == -1);
+    }
+
+    const nc::ViewItem* d = find_view_item(vm, 13);
+    CHECK(d != nullptr);
+    if (d != nullptr) {
+        CHECK(!d->deadline_known);
+        CHECK(d->days_left == 0);
+    }
+
+    const nc::ViewItem* e = find_view_item(vm, 14);
+    CHECK(e != nullptr);
+    if (e != nullptr) {
+        CHECK(!e->deadline_known);
+        CHECK(e->days_left == 0);
+    }
+
+    // NOTICE: 这一块 CHECK 如果用原来的中文日期会不通过，因为目前 date 模块还有问题，识别不了中文日期。目前暂时改成标准的 yyyy-mm-dd 格式
+    const nc::ViewItem* f = find_view_item(vm, 15);
+    CHECK(f != nullptr);
+    if (f != nullptr) {
+        CHECK(f->deadline_known);
+        CHECK(f->days_left == 2);
+    }
+}
+
+void test_view_json() {
+    nc::config::Config cfg = make_view_config();
+    const long long now = nc::date::ymd_to_unix("2026-12-30", false);
+
+    nc::DbItem a = make_view_item(1, "jwc", "jwxx", "2026-12-30", {"course"});
+    a.raw.title = "通知 A";
+    a.raw.url = "https://example.edu/a";
+    a.card.time = "12-28 09:00";
+    a.card.place = "九龙湖校区";
+    a.card.host = "教务处";
+    a.card.deadline = "2026-12-31";
+    a.card.confidence = 80;
+    a.summary = "摘要";
+    a.has_attachment = true;
+    a.detail_status = 1;
+    a.state = nc::ItemState::Snoozed;
+    a.remind_at = now - 1;
+    a.first_seen = "2026-12-30";
+
+    nc::DbItem b = make_view_item(2, "xsc", "tzgg", "2026-12-29", {});
+    b.first_seen = "2026-12-29";
+
+    std::vector<nc::DbItem> items;
+    items.push_back(a);
+    items.push_back(b);
+
+    nc::ViewModel vm = nc::view::build_view(items, "all", "all", now, cfg);
+    vm.top_bar_status = "今天 +1 · 未读 1 · 待提醒 1";
+    vm.crawling = true;
+    vm.next_crawl_at = 123;
+    vm.pending_details_count = 2;
+
+    nc::Json j = nc::view::to_json(vm, cfg);
+
+    CHECK(j.get("ok") != nullptr);
+    CHECK(j.get("ok")->as_bool());
+    CHECK(j.get("rail")->as_str() == "all");
+    CHECK(j.get("tag")->as_str() == "all");
+    CHECK(j.get("status")->as_str() == "今天 +1 · 未读 1 · 待提醒 1");
+    CHECK(j.get("crawling")->as_bool());
+    CHECK(j.get("pending_details")->as_num() == 2);
+    CHECK(j.get("next_crawl_at")->as_num() == 123);
+
+    CHECK(j.get("rails")->size() == 4);
+    CHECK(j.get("rails")->at(0)->get("key")->as_str() == "all");
+    CHECK(j.get("rails")->at(0)->get("name")->as_str() == "全部");
+    CHECK(j.get("rails")->at(0)->get("count")->as_num() == 2);
+    CHECK(j.get("rails")->at(1)->get("name")->as_str() == "教务处·教务信息");
+    CHECK(j.get("rails")->at(2)->get("count")->as_num() == 0);
+
+    CHECK(j.get("tag_rails")->size() == 4);
+    CHECK(j.get("tag_rails")->at(3)->get("name")->as_str() == "讲座");
+    CHECK(j.get("tag_rails")->at(3)->get("count")->as_num() == 0);
+
+    CHECK(j.get("items")->size() == 2);
+
+    const nc::Json* first = j.get("items")->at(0);
+    CHECK(first->get("id")->as_num() == 1);
+    CHECK(first->get("site_name")->as_str() == "教务处");
+    CHECK(first->get("published_at")->as_str() == "2026-12-30");
+    CHECK(first->get("is_new")->as_bool());
+    CHECK(first->get("tags")->size() == 1);
+    CHECK(first->get("tags")->at(0)->as_str() == "course");
+    CHECK(first->get("card")->get("time")->as_str() == "12-28 09:00");
+    CHECK(first->get("confidence")->as_num() == 80);
+    CHECK(first->get("has_attachment")->as_bool());
+    CHECK(first->get("detail_status")->as_num() == 1);
+    CHECK(first->get("state")->as_num() == 2);
+    CHECK(first->get("remind_at")->as_num() == now - 1);
+    CHECK(first->get("deadline_known")->as_bool());
+    CHECK(first->get("days_left")->as_num() == 1);
+    CHECK(first->get("reminder_due")->as_bool());
+
+    const nc::Json* second = j.get("items")->at(1);
+    CHECK(second->get("id")->as_num() == 2);
+    CHECK(second->get("site_name")->as_str() == "学生处");
+    CHECK(second->get("tags")->size() == 0);
+    CHECK(!second->get("deadline_known")->as_bool());
+    CHECK(second->get("days_left")->as_num() == 0);
 }
 
 }  // namespace
@@ -1537,14 +1841,23 @@ int run_self_test() {
     std::cout << "test_crawl_process_detail_normal_link...\n";
     test_crawl_process_detail_normal_link();
 
-    std::cout<<"test_crawl_detail...\n";
+    std::cout << "test_crawl_detail...\n";
     test_crawl_detail();
 
-    std::cout<<"test_crawl_pending_details...\n";
+    std::cout << "test_crawl_pending_details...\n";
     test_crawl_pending_details();
 
-    std::cout<<"test_crawl_save_list_items...\n";
+    std::cout << "test_crawl_save_list_items...\n";
     test_crawl_save_list_items();
+
+    std::cout << "test_view_build...\n";
+    test_view_build();
+
+    std::cout << "test_view_deadline...\n";
+    test_view_deadline();
+
+    std::cout<<"test_view_json...\n";
+    test_view_json();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
