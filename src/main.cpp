@@ -18,6 +18,8 @@
 #include "parse/html.h"
 #include "parse/list.h"
 #include "store/db.h"
+#include "app/config.h"
+#include "app/crawl.h"
 
 int run_self_test();
 
@@ -43,7 +45,7 @@ struct Args {
     }
 };
 
-static const char* USAGE_TEST = "test <parse|net> [参数...]";
+static const char* USAGE_TEST = "test <parse|net|crawl> [参数...]";
 static const char* USAGE_NET = "test net <子命令> [参数...]";
 static const char* USAGE_NET_FETCH = "test net fetch <url>";
 static const char* USAGE_NET_POST = "test net post <url>";
@@ -55,6 +57,9 @@ static const char* USAGE_PARSE_BLOCKS = "test parse blocks <文件> --class <hin
 static const char* USAGE_PARSE_LIST =
     "test parse list <文件> --base <url> [--site <site>] [--channel <channel>] [--item-class <hint>]... [--date-class "
     "<hint>]...";
+static const char* USAGE_CRAWL = "test crawl <子命令> [参数...]";
+static const char* USAGE_CRAWL_PENDING = "test crawl pending <db_path>";
+static const char* USAGE_CRAWL_LIST = "test crawl list <db_path>";
 // static const char* USAGE_
 
 Args parse_args(int argc, char** argv, int first) {
@@ -334,6 +339,120 @@ int cmd_net(const Args& args) {
     return 2;
 }
 
+/*=== crawl 部分 ===*/
+
+int cmd_crawl_pending(const Args& args) {
+    if (args.pos.size() != 2) {
+        cmd_error("命令有误", USAGE_CRAWL_PENDING);
+        return 2;
+    }
+
+    nc::config::Config cfg;
+    nc::Status st = nc::config::load_config("", &cfg);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    nc::db::Db db;
+    st = db.open(args.pos[1]);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+    st = db.migrate();
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    int before = 0;
+    st = db.count_pending(&before);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    nc::http::Http http(cfg.timeout_ms, cfg.rate_limit_ms);
+
+    int processed = 0;
+    st = nc::crawl::crawl_pending_details(cfg, db, http, &processed);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    int after = 0;
+    st = db.count_pending(&after);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    std::cout << "待抓 " << before << " 条，本次处理 " << processed << " 条，剩余 " << after << " 条\n";
+    return 0;
+}
+
+int cmd_crawl_list(const Args& args) {
+    if (args.pos.size() != 2) {
+        cmd_error("命令有误", USAGE_CRAWL_LIST);
+        return 2;
+    }
+
+    nc::config::Config cfg;
+    nc::Status st = nc::config::load_config("", &cfg);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    nc::db::Db db;
+    st = db.open(args.pos[1]);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+    st = db.migrate();
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    nc::http::Http http(cfg.timeout_ms, cfg.rate_limit_ms);
+    nc::crawl::ListStats stats;
+    st = nc::crawl::crawl_lists(cfg, db, http, &stats);
+    if (!st) {
+        std::cerr << "错误：" << st.msg << "\n";
+        return 1;
+    }
+
+    std::cout << "栏目 " << stats.channels << " 个，成功 " << stats.ok << " 个，失败 " << stats.failed << " 个，解析 "
+              << stats.parsed << " 条，新增 " << stats.added << " 条\n";
+
+    if (!stats.last_error.empty()) {
+        std::cerr << "最近错误：" << stats.last_error << "\n";
+    }
+    return 0;
+}
+
+int cmd_crawl(const Args& args) {
+    if (args.pos.empty()) {
+        cmd_error("命令有误", USAGE_CRAWL);
+    }
+    const std::string& sub = args.pos[0];
+
+    if (sub == "pending") {
+        return cmd_crawl_pending(args);
+    }
+
+    if (sub == "list") {
+        return cmd_crawl_list(args);
+    }
+
+    cmd_error("未知子命令", USAGE_CRAWL);
+    return 2;
+}
+
 int cmd_test(const Args& args) {
     if (args.pos.empty()) {
         cmd_error("命令有误", USAGE_TEST);
@@ -349,6 +468,10 @@ int cmd_test(const Args& args) {
     }
     if (group == "net") {
         return cmd_net(sub);
+    }
+
+    if (group == "crawl") {
+        return cmd_crawl(sub);
     }
 
     cmd_error("未知子命令", USAGE_TEST);
@@ -373,6 +496,9 @@ int print_help() {
         {USAGE_PARSE_NORMALIZE, "打印归一化后的 item_key"},
         {USAGE_PARSE_BLOCKS, "按 class hint 切块，打印块数和前 5 块"},
         {USAGE_PARSE_LIST, "按解析列表页，打印条目数、候选数、策略和前 5 条"},
+        {USAGE_CRAWL, "抓取命令"},
+        {USAGE_CRAWL_PENDING, "跑一轮待抓详情队列，打印处理前后条数"},
+        {USAGE_CRAWL_LIST, ""},
     };
     const Entry options[] = {
         {"--base <url>", "当前列表页的地址，用来把相对链接补成绝对 URL（parse anchors / parse list 用）"},
