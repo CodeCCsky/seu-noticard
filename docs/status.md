@@ -5,7 +5,7 @@
 
 ## 当前阶段
 
-阶段 2 第五步「详情页」进行中：`decode_entities`、`truncate_utf8`、`extract_article`、`fields::extract` 和 `tag::classify` 已完成；下一步补摘要、附件标记和详情抓取衔接。
+抓取全链路已跑通：列表抓取、详情队列、摘要/字段/标签回写和失败状态落库都已验证。下一步接 `view` 和真实 `/api/items`。
 
 ## 已完成
 
@@ -34,7 +34,9 @@
   - `absolutize_url` / `normalize_url`：相对路径、点段、默认端口、去 `#fragment`
   - `find_blocks`：class 按空白切成类名后全等匹配，同名标签配平，只返回最外层
   - `src/util/html_scan.h/.cpp`：标签边界、标签名、空白判断，`util/text` 和 `parse` 共用
-- `src/util/text.cpp` 临时补了 `upper_ascii`、`strip_tags`；`strip_tags` 按任务书 15 条用例通过，`decode_entities`、`truncate_utf8` 已补，`json_escape` 未实现；`src/util/date.cpp` 有临时 `parse_loose_ymd`，等组员正式版
+- `src/util/text.cpp` 临时补了 `upper_ascii`、`strip_tags`；`strip_tags` 按任务书 15 条用例通过，`decode_entities`、`truncate_utf8`、`json_escape` 已补；`src/util/date.cpp` 有临时 `parse_loose_ymd`，等组员正式版
+- `src/proto/json.cpp`：`Json` 默认构造、移动操作、工厂函数、访问器、`set`/`push`、`dump` 和递归下降 `parse` 已实现并加入 self-test
+- `src/app/config.cpp`：读取 `sites.json`、`tags.json`、`fields.json`，缺失文件使用内置默认值；`create_default_config` 写三个模板并覆盖同名文件；配置校验和 self-test 已补齐
 - 阶段 2 第二步 `src/parse/list.cpp`：`parse_list` 按 `ListHints` 先走 block 路径，块解析出 0 条时回退 anchor-window；`strategy`、`candidates`、`error` 按设计填写
 - 命令行改为「命令 + 子命令」，调试命令统一在 `test` 下：`test net fetch/post`、`test parse anchors/absolute/normalize/blocks/list`、`help`
 - 临时验证脚本放在 `.scratch/`，不进版本库
@@ -48,11 +50,15 @@
   - `items` 的 `upsert`/`query`/`get`、`set_state`/`due_reminders`/`stats`，以及 `record_run`、`channel_ok`/`channel_fail`、`pending_details`/`save_detail`/`count_pending` 已实现
   - `date::now_unix` 统一取当前时间；`due_reminders` 和 `stats` 接收调用方传入的 `now`
   - `tests/test_main.cpp` 和 `self-test` 命令；store 用例覆盖上述接口
-- 阶段 2 第五步「详情页」（进行中）：
+- 阶段 2 第五步「详情页」（已完成）：
   - `util/text` 的 `decode_entities`、`truncate_utf8` 已实现并加入 self-test
   - `parse/html::extract_article` 已实现并加入 self-test
   - `app/tag::classify` 已实现；规则、阈值、排序、最多 3 个标签和 fallback 已加入 self-test
   - `parse/fields::extract` 已实现；前边界、同行多标签、下一行取值、标题后备和 fixture 集成已加入 self-test
+  - `app/crawl::process_detail` 已实现；正常页、内嵌 PDF、纯附件页和普通链接已加入 self-test，状态 3 的摘要为空
+  - `app/crawl` 已实现列表抓取、外链过滤、详情队列、`save_detail` 回写和 `crawl_runs`/`channel_state` 记录
+  - `test crawl list <db>` 和 `test crawl pending <db>` 已接通
+  - `net/http` 已开启 WinHTTP 自动跟随重定向，`final_url` 返回重定向后的地址
 
 ## 当前分支
 
@@ -68,9 +74,10 @@
 2. ~~列表页-解析~~（已完成）
 3. ~~列表页-接口与页面~~（已完成；`/api/items` 暂为 mock）
 4. ~~落库~~（已完成）
-5. **详情页**：正文、字段、摘要、附件标记（进行中；正文区提取和文本工具已完成）。
-6. **调度与提醒**：后台线程、已读/稍后/忽略、统计。
-7. **配置与打包**：`config/*.json`、`demo.db`、WebView2、Release。
+5. ~~详情页~~（已完成）
+6. **真实接口**：接 `view` 和 `store`，把 `/api/items` 从 mock 换成真实数据。
+7. **调度与提醒**：后台线程、已读/稍后/忽略、统计。
+8. **打包**：`data/demo.db`、WebView2、Release。
 
 ## 当前阻塞
 
@@ -80,7 +87,6 @@
 
 - `src/util/text.cpp` 正式版（其余函数）
 - `src/util/date.cpp` 正式版（当前是临时 `parse_loose_ymd`）
-- `src/proto/json.cpp`
 - `src/view/viewmodel.cpp`、`view_json.cpp`
 - `config/sites.json`、`tags.json`、`fields.json`
 - `tests/test_main.cpp` 中其余模块的 self-test 用例（store 用例已有）
@@ -101,6 +107,28 @@
 - `channel_state` 读取待定：当前只有 `channel_ok`/`channel_fail` 写入；写到 `app/crawl`/调度器时确认是否需要读取 `fail_streak`、`watermark`、`last_ok_at` 做退避或续抓。需要时再定 `ChannelState` 结构和读取接口，并同步设计文档和测试。`crawl_runs` 是调试表，暂不需要读取接口。
 
 ## 最近验证
+
+2027-01-02：真实抓取全流程（lead 在 Windows 运行；AI 未编译）：
+
+- `test crawl list`：3 个栏目全部成功，解析 44 条，新增 38 条
+- `test crawl pending`：38 条全部处理完，剩余待抓 0；数据库最终 24 条状态 1、14 条状态 3
+- 先失败的 5 条是 `.htm` 返回 301 而 `Http` 未跟随重定向；开启 WinHTTP 自动重定向并接入 aTrust 后全部处理完
+
+2026-12-29：详情页纯函数处理（lead 在 Windows 运行；AI 未编译）：
+
+- 正常正文页、内嵌 PDF、纯附件页和普通链接用例通过
+- 状态 3 校验摘要为空、`has_attachment` 为真；普通链接不会被误判为附件
+
+
+2026-12-28：配置加载与默认模板（lead 在 Windows 运行；AI 未编译）：
+
+- `create_default_config`、`load_config` 以及缺文件、阈值覆盖、非法 JSON、非法 host 用例通过
+
+
+2026-12-28：JSON 解析与序列化（lead 在 Windows 运行；AI 未编译）：
+
+- `Json` 解析、构造、`dump` 和 `json_escape` 用例通过
+- 覆盖默认 Null、移动后源对象归 Null、转义、数字、数组、对象、错误输入与输出复位
 
 2026-12-26：字段和标签解析（lead 在 Windows 运行；AI 未编译）：
 
