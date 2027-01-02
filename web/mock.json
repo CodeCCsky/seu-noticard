@@ -100,6 +100,7 @@
       "detail_status": 1,
       "state": 2,
       "remind_at": 1797555600,
+      "deadline_known": true,
       "days_left": 1,
       "reminder_due": true
     },
@@ -127,6 +128,7 @@
       "detail_status": 1,
       "state": 0,
       "remind_at": 0,
+      "deadline_known": true,
       "days_left": 3,
       "reminder_due": false
     },
@@ -154,6 +156,7 @@
       "detail_status": 1,
       "state": 0,
       "remind_at": 0,
+      "deadline_known": false,
       "days_left": 0,
       "reminder_due": false
     },
@@ -179,6 +182,7 @@
       "detail_status": 0,
       "state": 0,
       "remind_at": 0,
+      "deadline_known": false,
       "days_left": 0,
       "reminder_due": false
     },
@@ -204,6 +208,7 @@
       "detail_status": 3,
       "state": 0,
       "remind_at": 0,
+      "deadline_known": false,
       "days_left": 0,
       "reminder_due": false
     },
@@ -231,6 +236,7 @@
       "detail_status": 1,
       "state": 1,
       "remind_at": 0,
+      "deadline_known": true,
       "days_left": -8,
       "reminder_due": false
     }
