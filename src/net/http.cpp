@@ -277,6 +277,13 @@ HttpResult send_once(HINTERNET session, const HttpRequest& req, const UrlParts& 
         return result;
     }
 
+    // 设置总是跟随重定向。之前都没测试到会重定向的网址，搞到全列表爬虫的时候才发现没设置重定向策略......
+    DWORD redirect_policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    if (!::WinHttpSetOption(request.get(), WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy, sizeof(redirect_policy))) {
+        result.error = last_error_message("WinHttpSetOption(redirect)");
+        return result;
+    }
+
     // 设置超时
     const int timeout_ms = (req.timeout_ms > 0) ? req.timeout_ms : default_timeout_ms;
     ::WinHttpSetTimeouts(request.get(), timeout_ms, timeout_ms, timeout_ms, timeout_ms);
