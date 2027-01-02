@@ -1238,8 +1238,8 @@ void test_crawl_process_detail_pdf() {
 
         nc::crawl::DetailResult r = nc::crawl::process_detail(item, page, cfg, channel);
 
-        //std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
-        //          << r.card.tags.size() << "\n";
+        // std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
+        //           << r.card.tags.size() << "\n";
         CHECK(r.status == 3);
         CHECK(r.summary.empty());
         CHECK(r.has_attachment == true);
@@ -1254,8 +1254,8 @@ void test_crawl_process_detail_pdf() {
 
         nc::crawl::DetailResult r = nc::crawl::process_detail(item, page, cfg, channel);
 
-        //std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
-        //          << r.card.tags.size() << "\n";
+        // std::cerr << r.status << " " << r.summary << " " << r.has_attachment << " " << r.card.time << " "
+        //           << r.card.tags.size() << "\n";
         CHECK(r.status == 3);
         CHECK(r.summary.empty());
         CHECK(r.has_attachment == true);
@@ -1280,6 +1280,165 @@ void test_crawl_process_detail_normal_link() {
 
     CHECK(r.status == 1);
     CHECK(r.has_attachment == false);
+}
+
+void test_crawl_detail() {
+    // cfg 里放一个 site 和一个 channel
+    nc::config::Config cfg;
+    nc::config::ChannelConfig channel;
+    nc::config::SiteConfig site;
+    channel.key = "jwxx";
+    channel.name = "教务信息";
+    channel.url = "https://jwc.seu.edu.cn";
+    site.channels.push_back(channel);
+    site.host = "https://jwc.seu.edu.cn";
+    site.key = "jwc";
+    site.name = "教务处";
+    cfg.sites.push_back(site);
+
+    nc::db::Db db;
+    CHECK(db.open(":memory:").ok);
+    CHECK(db.migrate().ok);
+
+    nc::RawItem raw;
+    raw.url = "https://mp.weixin.qq.com/s/abc";
+    raw.title = "外链";
+    raw.site = "jwc";
+    raw.channel = "jwxx";
+
+    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/abc", raw, nc::Card(), nullptr, nullptr).ok);
+
+    const long long id = find_id_by_url(db, raw.url);
+    nc::DbItem item;
+    CHECK(db.get(id, &item).ok);
+
+    nc::http::Http http;
+    CHECK(nc::crawl::crawl_detail(cfg, db, http, item).ok);
+
+    nc::DbItem updated;
+    CHECK(db.get(id, &updated).ok);
+    CHECK(updated.detail_status == 3);
+    CHECK(updated.summary.empty());
+    CHECK(updated.has_attachment == false);
+}
+
+void test_crawl_pending_details() {
+    nc::config::Config cfg;
+    cfg.detail_limit = 1;
+
+    nc::config::ChannelConfig channel;
+    channel.key = "jwxx";
+    channel.name = "教务信息";
+    channel.url = "https://jwc.seu.edu.cn";
+
+    nc::config::SiteConfig site;
+    site.key = "jwc";
+    site.name = "教务处";
+    site.host = "https://jwc.seu.edu.cn";
+    site.channels.push_back(channel);
+    cfg.sites.push_back(site);
+
+    nc::db::Db db;
+    CHECK(db.open(":memory:").ok);
+    CHECK(db.migrate().ok);
+
+    nc::RawItem raw1;
+    raw1.url = "https://mp.weixin.qq.com/s/one";
+    raw1.title = "外链一";
+    raw1.site = "jwc";
+    raw1.channel = "jwxx";
+
+    nc::RawItem raw2 = raw1;
+    raw2.url = "https://mp.weixin.qq.com/s/two";
+    raw2.title = "外链二";
+
+    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/one",
+                    raw1, nc::Card(), nullptr, nullptr).ok);
+    CHECK(db.upsert("jwc|jwxx|https://mp.weixin.qq.com/s/two",
+                    raw2, nc::Card(), nullptr, nullptr).ok);
+
+    const long long id1 = find_id_by_url(db, raw1.url);
+    const long long id2 = find_id_by_url(db, raw2.url);
+
+    nc::http::Http http;
+
+    int processed = -1;
+    CHECK(nc::crawl::crawl_pending_details(cfg, db, http, &processed).ok);
+    CHECK(processed == 1);
+
+    int pending = -1;
+    CHECK(db.count_pending(&pending).ok);
+    CHECK(pending == 1);
+
+    cfg.detail_limit = 2;
+    processed = -1;
+    CHECK(nc::crawl::crawl_pending_details(cfg, db, http, &processed).ok);
+    CHECK(processed == 1);
+
+    CHECK(db.count_pending(&pending).ok);
+    CHECK(pending == 0);
+
+    nc::DbItem item1;
+    nc::DbItem item2;
+    CHECK(db.get(id1, &item1).ok);
+    CHECK(db.get(id2, &item2).ok);
+    CHECK(item1.detail_status == 3);
+    CHECK(item2.detail_status == 3);
+    CHECK(item1.summary.empty());
+    CHECK(item2.summary.empty());
+
+    processed = -1;
+    CHECK(nc::crawl::crawl_pending_details(cfg, db, http, &processed).ok);
+    CHECK(processed == 0);
+}
+
+void test_crawl_save_list_items() {
+    nc::db::Db db;
+    if (!open_test_db(&db)) return;
+
+    nc::config::SiteConfig site;
+    site.key = "jwc";
+    site.host = "https://jwc.seu.edu.cn";
+
+    nc::config::ChannelConfig channel;
+    channel.key = "jwxx";
+    channel.allow_external = false;
+
+    nc::RawItem inside;
+    inside.url = "https://jwc.seu.edu.cn/a.htm";
+    inside.title = "站内";
+    inside.date = "2026-12-30";
+    inside.site = "jwc";
+    inside.channel = "jwxx";
+
+    nc::RawItem outside = inside;
+    outside.url = "https://mp.weixin.qq.com/s/x";
+    outside.title = "外链";
+
+    std::vector<nc::RawItem> items;
+    items.push_back(inside);
+    items.push_back(outside);
+
+    int added = -1;
+    CHECK(nc::crawl::save_list_items(site, channel, db, items, &added).ok);
+    CHECK(added == 1);
+
+    nc::db::Query q;
+    q.limit = 100;
+    std::vector<nc::DbItem> rows;
+    CHECK(db.query(q, &rows).ok);
+    CHECK(rows.size() == 1);
+
+    channel.allow_external = true;
+    added = -1;
+    CHECK(nc::crawl::save_list_items(site, channel, db, items, &added).ok);
+    CHECK(added == 1);
+    CHECK(db.query(q, &rows).ok);
+    CHECK(rows.size() == 2);
+
+    added = -1;
+    CHECK(nc::crawl::save_list_items(site, channel, db, items, &added).ok);
+    CHECK(added == 0);
 }
 
 }  // namespace
@@ -1377,6 +1536,15 @@ int run_self_test() {
 
     std::cout << "test_crawl_process_detail_normal_link...\n";
     test_crawl_process_detail_normal_link();
+
+    std::cout<<"test_crawl_detail...\n";
+    test_crawl_detail();
+
+    std::cout<<"test_crawl_pending_details...\n";
+    test_crawl_pending_details();
+
+    std::cout<<"test_crawl_save_list_items...\n";
+    test_crawl_save_list_items();
 
     const int passed = g_checks - g_failed;
     std::cout << "通过 " << passed << " 项，失败 " << g_failed << " 项\n";
