@@ -50,14 +50,16 @@ struct DbItem {  // 数据库一行
 
 struct ViewItem {  // 传给界面的一条
     DbItem item;
-    int days_left = 0;          // 截止剩余天数 （负数代表已过时）
-    bool reminder_due = false;  // 是否到提醒时间 到了就置顶+变色
-    bool is_new = false;        // 是否是新条目
+    int days_left = 0;            // 截止剩余天数 （负数代表已过时）
+    bool deadline_known = false;  // 是否有截止日期，如果没有就不显示剩余天数
+    bool reminder_due = false;    // 是否到提醒时间 到了就置顶+变色
+    bool is_new = false;          // 是否是新条目
 };
 
 struct ViewModel {                                       // 传给前端界面的数据模型
     std::string rail;                                    // 当前栏目（"all"代表全部）
     std::string tag;                                     // 当前主题
+    std::vector<std::pair<std::string, int>> rails;      // 当前站点的栏目+计数
     std::vector<std::pair<std::string, int>> tag_rails;  // 当前主题+计数
     std::vector<ViewItem> items;                         // 当前栏目+主题下的条目
     std::string top_bar_status;                          // 顶部文字
