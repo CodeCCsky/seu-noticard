@@ -26,6 +26,8 @@ add_executable(
     src/proto/json.cpp
     src/app/config.cpp
     src/app/crawl.cpp
+    src/view/viewmodel.cpp
+    src/view/json_view.cpp
 )
 
 target_include_directories(seu-noticard PRIVATE src third_party)
