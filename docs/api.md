@@ -59,7 +59,8 @@
 | `detail_status`  | int      | 0 待抓 / 1 成功 / 2 失败 / 3 跳过                              |
 | `state`          | int      | 0 新 / 1 已读 / 2 稍后 / 3 隐藏                                |
 | `remind_at`      | int      | 提醒时间，Unix 秒，0 表示没有                                  |
-| `days_left`      | int      | 距截止的天数，负数表示已过                                     |
+| `deadline_known` | bool     | 截止日期是否解析成功；为 false 时倒计时不显示                  |
+| `days_left`      | int      | 距截止的天数，负数表示已过；仅在 `deadline_known=true` 时有效   |
 | `reminder_due`   | bool     | 提醒到期，需要置顶并标红                                       |
 
 排序规则：`reminder_due` 降序 → `published_at` 降序 → `id` 降序。
